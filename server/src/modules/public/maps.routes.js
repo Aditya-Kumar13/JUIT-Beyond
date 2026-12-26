@@ -13,7 +13,7 @@ function where(q) {
   return { v, sql: w.join(' AND ') };
 }
 const pairs = async (q) => { const f = where(q); return (await pool.query(`SELECT min(city) AS city, min(country) AS country, count(*)::int AS n FROM alumni WHERE ${f.sql} GROUP BY lower(trim(city)), lower(trim(country))`, f.v)).rows; };
-const cityKey = (r) => `${r.country.code}|${r.city.name}`;
+const cityKey = (r) => `${r.country.code}|${r.city.stateCode}|${r.city.name}`;
 // Counts only: no names, contacts or exact points. A city is shown at its centre.
 mapsRouter.get('/maps/:scope', async (req, res, next) => {
   try {
@@ -28,7 +28,7 @@ mapsRouter.get('/maps/:scope', async (req, res, next) => {
       if (!r.country) { unresolved += p.n; continue; }
       const c = countries.get(r.country.code) ?? countries.set(r.country.code, { ...r.country, count: 0 }).get(r.country.code); c.count += p.n;
       if (r.state) { const s = states.get(r.state.code) ?? states.set(r.state.code, { ...r.state, count: 0 }).get(r.state.code); s.count += p.n; }
-      if (r.city) { const k = cityKey(r), x = cities.get(k) ?? cities.set(k, { name: r.city.name, country: r.country.name, code: r.country.code, state: r.state?.name ?? null, lat: r.city.lat, lng: r.city.lng, count: 0 }).get(k); x.count += p.n; }
+      if (r.city) { const k = cityKey(r), x = cities.get(k) ?? cities.set(k, { name: r.city.name, country: r.country.name, code: r.country.code, state: r.state?.name ?? null, stateCode: r.city.stateCode, stateName: r.city.stateName, lat: r.city.lat, lng: r.city.lng, count: 0 }).get(k); x.count += p.n; }
     }
     const by = (m) => [...m.values()].sort((a, b) => b.count - a.count);
     res.json(india ? { total, unresolved, states: by(states), allStates: indianStates().map((s) => s.name).sort(), cities: by(cities) } : { total, unresolved, countries: by(countries), cities: by(cities) });
@@ -42,7 +42,9 @@ mapsRouter.get('/map-alumni', async (req, res, next) => {
       const r = resolve(p.city, p.country);
       const hit = type === 'country' ? r.country?.code === t(req.query.code)
         : type === 'state' ? r.state?.name === t(req.query.state)
-        : type === 'city' ? r.city && `${r.country.code}|${r.city.name}` === `${t(req.query.code)}|${t(req.query.city)}` : false;
+        : type === 'city' ? r.city && `${r.country.code}|${r.city.name}` === `${t(req.query.code)}|${t(req.query.city)}`
+          // Optional, so older links that name only the city keep working.
+          && (!t(req.query.stateCode) || r.city.stateCode === t(req.query.stateCode)) : false;
       if (hit) labels.push(`${String(p.city ?? '').trim().toLowerCase()}|${String(p.country ?? '').trim().toLowerCase()}`);
     }
     if (!['country', 'state', 'city'].includes(type)) return res.status(422).json({ message: 'Choose a country, state or city.' });

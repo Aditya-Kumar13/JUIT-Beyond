@@ -1,8 +1,6 @@
 // The event-only part of the content editor, including the poster with a preview before saving.
 import React, { useEffect, useState } from 'react';
-
-export const MAX_POSTER = 4 * 1024 * 1024;
-const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+import { IMAGE_TYPES as TYPES, checkImage } from './lib/images.js';
 
 export default function EventFields({ editing, poster, onPoster }) {
   const [preview, setPreview] = useState(''), [error, setError] = useState('');
@@ -13,7 +11,7 @@ export default function EventFields({ editing, poster, onPoster }) {
   }, [poster.file]);
   const choose = (e) => {
     const file = e.target.files[0];
-    const bad = file && (!TYPES.includes(file.type) ? 'Use a JPG, PNG or WebP image.' : file.size > MAX_POSTER ? 'The poster must be 4 MB or smaller.' : '');
+    const bad = file && checkImage(file, 'The poster');
     setError(bad || '');
     if (bad) e.target.value = '';
     onPoster({ file: bad ? null : file ?? null, remove: false });

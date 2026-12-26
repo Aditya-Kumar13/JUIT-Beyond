@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import CountUp from './CountUp.jsx';
+import { Empty, Skeleton } from './ui.jsx';
 
 const get = (url) => fetch(url).then((r) => r.ok ? r.json() : Promise.reject());
 const img = (name, alt, props) => <img src={`/images/${name}`} alt={alt} loading="lazy" decoding="async" {...props} />;
@@ -51,7 +52,7 @@ export function HomeSections() {
     <section className="band navy reconnect">
       <div><p className="label">Reconnect with JUIT</p><h2>Your JUIT story continues beyond graduation.</h2><p>Reconnect with your university, find your batchmates and remain part of a community that continues to grow.</p>
         <Cta primary to="/register">Register as an alumnus</Cta>
-        <div className="actions"><Cta to="/profile-update">Update your profile</Cta><Cta to="/profile-update">Share your journey</Cta></div></div>
+        <div className="actions"><Cta to="/profile-update">Update your profile</Cta><Cta to="/profile-update#journey">Share your journey</Cta></div></div>
       {img('night.webp', 'Watercolour aerial view of the campus at dusk', { className: 'tower' })}
     </section>
   </main>;
@@ -70,7 +71,7 @@ export function Footer() {
 export function Departments() {
   const [list, setList] = useState(null), [failed, setFailed] = useState(false);
   useEffect(() => { get('/api/v1/public/departments').then((r) => setList(r.data)).catch(() => setFailed(true)); }, []);
-  return <main className="section"><h1 className="page-title">Departments</h1>{failed ? <p>Departments could not be loaded. Please try again.</p> : !list ? <p>Loading…</p> : !list.length ? <p>No departments have been added yet.</p> : <ul className="index">{list.map((d) => <li key={d.id}><Link to={`/alumni?department=${d.id}`}><h3>{d.name}</h3></Link></li>)}</ul>}</main>;
+  return <main className="section"><h1 className="page-title">Departments</h1>{failed ? <p>Departments could not be loaded. Please try again.</p> : !list ? <Skeleton label="Loading departments" /> : !list.length ? <Empty title="No departments have been added yet."><Link className="button" to="/alumni">Explore alumni</Link></Empty> : <ul className="index">{list.map((d) => <li key={d.id}><Link to={`/alumni?department=${d.id}`}><h3>{d.name}</h3></Link></li>)}</ul>}</main>;
 }
 
 export const info = {
@@ -80,7 +81,7 @@ export const info = {
   terms: ['Terms and conditions', 'Submit only accurate information about yourself. Administrators may review, edit, decline or remove submissions. Do not use the directory for bulk collection, advertising or harassment.'],
 };
 export function Info({ page }) {
-  const [email, setEmail] = useState('');
-  useEffect(() => { if (page === 'contact') get('/api/v1/public/site').then((s) => setEmail(s.supportEmail || '')).catch(() => {}); }, [page]);
-  return <main className="section"><h1 className="page-title">{info[page][0]}</h1><p>{info[page][1]}</p>{page === 'contact' && (email ? <p><a href={`mailto:${email}`}>{email}</a></p> : <p>A contact address has not been published yet.</p>)}{page === 'privacy' && <p><Link to="/withdraw-consent">Remove my profile</Link></p>}</main>;
+  const [email, setEmail] = useState(null);
+  useEffect(() => { if (page === 'contact') get('/api/v1/public/site').then((s) => setEmail(s.supportEmail || '')).catch(() => setEmail('')); }, [page]);
+  return <main className="section"><h1 className="page-title">{info[page][0]}</h1>{page !== 'contact' ? <p>{info[page][1]}</p> : email === null ? <Skeleton rows={2} label="Loading contact details" /> : <><p>{info[page][1]}</p><dl className="contact-grid">{[['Email', email && <a href={`mailto:${email}`}>{email}</a>], ['Phone'], ['Office']].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || <span>Details will be published here.</span>}</dd></div>)}</dl></>}{page === 'privacy' && <p><Link to="/withdraw-consent">Remove my profile</Link></p>}</main>;
 }

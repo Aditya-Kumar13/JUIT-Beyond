@@ -1,14 +1,22 @@
 import React, { useEffect, useState } from 'react';
+import { checkImage } from './lib/images.js';
 async function call(path, body, raw) {
   const res = await fetch('/api/v1' + path, body && { method: 'POST', headers: { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' }, body: raw ? body : JSON.stringify(body) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.message || 'That did not work. Please try again.');
   return json;
 }
-export function PhotoUpload({ path }) {
+export function PhotoUpload({ path, onSaved }) {
   const [message, setMessage] = useState('');
-  const upload = async (e) => { const file = e.target.files[0]; if (!file) return; setMessage('Uploading…'); try { await call(`/admin/photo/${path}`, file, true); setMessage('Photo saved.'); } catch (err) { setMessage(err.message); } };
-  return <label>Photo (JPG, PNG or WebP, up to 2 MB) <input type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} /> <span role="status">{message}</span></label>;
+  const upload = async (e) => {
+    const input = e.target, file = input.files[0]; if (!file) return;
+    const bad = checkImage(file);
+    if (bad) { input.value = ''; return setMessage(bad); }
+    setMessage('Uploading…');
+    try { await call(`/admin/photo/${path}`, file, true); setMessage('Photo saved.'); await onSaved?.(); } catch (err) { setMessage(err.message); }
+    input.value = ''; // so the same file can be chosen again
+  };
+  return <label>Photo (JPG, PNG or WebP, up to 4 MB) <input type="file" accept="image/jpeg,image/png,image/webp" onChange={upload} /> <span role="status">{message}</span></label>;
 }
 function SimpleForm({ path, extra, done, button, children }) {
   const [message, setMessage] = useState('');

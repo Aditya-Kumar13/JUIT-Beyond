@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Skeleton } from './ui.jsx';
 import { dateParts, isUpcoming, registrationUrl, splitEvents, today } from './lib/events.js';
 
 export function DateBlock({ event }) {
@@ -25,7 +26,7 @@ export default function EventList() {
   const [rows, setRows] = useState(null), [failed, setFailed] = useState(false), [show, setShow] = useState('upcoming'), [attempt, setAttempt] = useState(0);
   useEffect(() => { setFailed(false); fetch('/api/v1/public/posts?kind=event').then((r) => r.ok ? r.json() : Promise.reject()).then((r) => setRows(r.data)).catch(() => setFailed(true)); }, [attempt]);
   if (failed) return <div role="alert" className="empty"><p>Events could not be loaded.</p><button type="button" className="button" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>;
-  if (!rows) return <p role="status">Loading…</p>;
+  if (!rows) return <Skeleton rows={4} label="Loading events" />;
   const groups = splitEvents(rows), list = groups[show];
   return <div className="events">
     <div className="filters" role="group" aria-label="Filter events">

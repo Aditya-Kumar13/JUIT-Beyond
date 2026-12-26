@@ -1,6 +1,7 @@
 // State-by-state directory. Counts and names come from the public map API, which returns published, consented profiles only.
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Skeleton } from './ui.jsx';
 
 const get = (url) => fetch(url).then((r) => r.ok ? r.json() : Promise.reject());
 const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
@@ -32,7 +33,7 @@ export default function States() {
   return <section className="states" aria-labelledby="states-title">
     <header><h2 id="states-title">Alumni by state</h2><p>Choose a state to meet the people there.</p></header>
     {failed ? <div role="alert" className="empty"><p>The state list could not be loaded.</p><button type="button" className="button" onClick={() => setAttempt(attempt + 1)}>Try again</button></div>
-      : !data ? <p role="status">Loading states…</p> : <div className={`states-layout ${state ? 'picked' : ''}`}>
+      : !data ? <Skeleton rows={4} label="Loading states" /> : <div className={`states-layout ${state ? 'picked' : ''}`}>
         <div className="state-side">
           {!filled.length && <p>No alumni in India have a public profile yet.</p>}
           <ul className="state-list">{shown.map((n) => <li key={n}><button type="button" ref={(el) => { buttons.current[n] = el; }} aria-pressed={state === n} onClick={() => pick(n)} style={{ '--share': `${((counts[n] || 0) / max) * 100}%` }}>

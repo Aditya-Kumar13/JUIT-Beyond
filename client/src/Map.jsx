@@ -10,6 +10,8 @@ const pin = (count, cls, size) => L.divIcon({ html: `<span>${Number(count)}</spa
 const empty = { batch: '', company: '', industry: '', department: '' };
 export default function AlumniMap() {
   const box = useRef(null), map = useRef(null), layers = useRef({}), shapes = useRef(null), filterRef = useRef(empty), request = useRef(0);
+  const [geoError, setGeoError] = useState(false), [geoTry, setGeoTry] = useState(0);
+  const fitted = useRef([]);
   const [scope, setScope] = useState('world'), [filter, setFilter] = useState(empty), [find, setFind] = useState(''), [raw, setData] = useState(null), [loading, setLoading] = useState(true), [error, setError] = useState(''), [retry, setRetry] = useState(0);
   const [summary, setSummary] = useState(null);
   const [sel, setSel] = useState(null), [people, setPeople] = useState(null), [zoom, setZoom] = useState(2), [geo, setGeo] = useState(null);
@@ -24,7 +26,14 @@ export default function AlumniMap() {
     const resize = new ResizeObserver(() => m.invalidateSize()); resize.observe(box.current);
     return () => { resize.disconnect(); m.remove(); };
   }, []);
-  useEffect(() => { if (scope === 'india' && !geo) getJson('/india-states.geojson').then(setGeo).catch(() => setError('Could not load the state boundaries.')); }, [scope, geo]);
+  // Its own error and attempt counter, so a retry repeats this request and a data reload cannot hide the failure.
+  useEffect(() => {
+    setGeoError(false);
+    if (scope !== 'india' || geo) return;
+    let live = true;
+    getJson('/india-states.geojson').then((g) => live && setGeo(g)).catch(() => live && setGeoError(true));
+    return () => { live = false; };
+  }, [scope, geo, geoTry]);
 
   useEffect(() => {
     const ctl = new AbortController(), timer = setTimeout(() => {
@@ -40,7 +49,7 @@ export default function AlumniMap() {
   async function choose(next, page = 1) {
     if (page === 1) { setSel(next); setPeople({ rows: [], total: 0, loading: true }); }
     const id = ++request.current;
-    const params = new URLSearchParams({ ...filterRef.current, type: next.type, ...(next.code && { code: next.code }), ...(next.city && { city: next.city }), ...(next.state && { state: next.state }), page });
+    const params = new URLSearchParams({ ...filterRef.current, type: next.type, ...(next.code && { code: next.code }), ...(next.city && { city: next.city }), ...(next.stateCode && { stateCode: next.stateCode }), ...(next.state && { state: next.state }), page });
     try {
       const r = await getJson(`/api/v1/public/map-alumni?${params}`);
       if (id === request.current) setPeople((p) => ({ rows: page === 1 ? r.data : [...p.rows, ...r.data], total: r.total, page, loading: false }));
@@ -49,15 +58,18 @@ export default function AlumniMap() {
   const pick = {
     country: (c) => choose({ type: 'country', code: c.code, label: c.name, count: c.count }),
     state: (s) => choose({ type: 'state', state: s.name, label: s.name, count: s.count }),
-    city: (c, parent) => choose({ parent, type: 'city', code: c.code, city: c.name, label: `${c.name}, ${c.country}`, count: c.count }),
+    city: (c, parent) => choose({ parent, type: 'city', code: c.code, city: c.name, stateCode: c.stateCode, label: cityLabel(c), count: c.count }),
   };
+
+  const twins = new Set((data?.cities ?? []).map((c) => `${c.code}|${c.name}`).filter((k, i, all) => all.indexOf(k) !== i));
+  const cityLabel = (c) => [c.name, twins.has(`${c.code}|${c.name}`) && c.stateName, c.country].filter(Boolean).join(', ');
 
   useEffect(() => {
     const m = map.current, L_ = layers.current; if (!m || !data) return;
     L_.cities.clearLayers(); L_.countries.clearLayers(); L_.states.clearLayers();
     const sized = (n, list) => Math.round(26 + 30 * Math.sqrt(n / Math.max(1, ...list.map((x) => x.count))));
     const cities = data.cities.filter((c) => has(c.name, c.country, c.state)), points = [];
-    for (const c of cities) { const k = L.marker([c.lat, c.lng], { icon: pin(c.count, 'city', sized(c.count, data.cities)), count: c.count, title: `${c.name}: ${c.count} alumni` }); k.bindTooltip(tip(`${c.name}, ${c.country}: ${c.count}`)); k.on('click', () => pick.city(c)); L_.cities.addLayer(k); points.push([c.lat, c.lng]); }
+    for (const c of cities) { const k = L.marker([c.lat, c.lng], { icon: pin(c.count, 'city', sized(c.count, data.cities)), count: c.count, title: `${cityLabel(c)}: ${c.count} alumni` }); k.bindTooltip(tip(`${cityLabel(c)}: ${c.count}`)); k.on('click', () => pick.city(c)); L_.cities.addLayer(k); points.push([c.lat, c.lng]); }
     if (scope === 'world' && zoom < 4) {
       m.removeLayer(L_.cities);
       for (const c of data.countries.filter((c) => has(c.name))) { const size = sized(c.count, data.countries), k = L.marker([c.lat, c.lng], { icon: pin(c.count, 'country', size), title: `${c.name}: ${c.count} alumni` }); k.bindTooltip(tip(`${c.name}: ${c.count}`)); k.on('click', () => pick.country(c)); L_.countries.addLayer(k); points.push([c.lat, c.lng]); }
@@ -69,6 +81,11 @@ export default function AlumniMap() {
         onEachFeature: (f, layer) => { const name = f.properties.st_nm, s = counts[name]; layer.bindTooltip(tip(`${name}: ${s?.count || 0} alumni`), { sticky: true }); layer.on('click', () => s ? pick.state(s) : (request.current++, setSel({ type: 'state', label: name, count: 0 }), setPeople({ rows: [], total: 0 }))); if (q && has(name)) points.push(...[layer.getBounds().getCenter()].map((c) => [c.lat, c.lng])); },
       }).addTo(L_.states);
     }
+    // Move the view only for new results, a new area or a new search. Crossing the zoom level that
+    // swaps country and city markers redraws them but leaves the view where the person put it.
+    const view = [data, geo, scope, q];
+    if (view.every((v, i) => v === fitted.current[i])) return;
+    fitted.current = view;
     if (!q) m.fitBounds(scope === 'india' ? [[6, 68], [37.5, 97.5]] : [[-50, -140], [70, 150]], { animate: false });
     else if (points.length) m.fitBounds(points, { maxZoom: 7, padding: [40, 40] });
   }, [data, geo, scope, q, zoom < 4]);
@@ -84,11 +101,11 @@ export default function AlumniMap() {
     <div className="atlas-filters">{field('Graduation batch', 'batch', { placeholder: 'Any year', inputMode: 'numeric', maxLength: 4 })}<DeptSelect value={filter.department} onChange={(e) => set('department', e.target.value)} />{field('Company', 'company', { placeholder: 'Any company' })}{field('Industry', 'industry', { placeholder: 'Any industry' })}<button type="button" className="atlas-clear" onClick={() => { setFilter(empty); setFind(''); }}>Clear filters</button></div>
     <div className="mapwrap"><div className="mapbox"><div ref={box} className="mapview" role="application" aria-label="Alumni map" />
       {loading && <p className="maptag" role="status">Loading alumni locations…</p>}
-      {error && <div className="maptag" role="alert"><p>{error}</p><button className="button" onClick={() => setRetry(retry + 1)}>Try again</button></div>}
+      {(error || geoError) && <div className="maptag" role="alert"><p>{error || 'Could not load the state boundaries.'}</p><button className="button" onClick={() => { if (error) setRetry(retry + 1); if (geoError) setGeoTry(geoTry + 1); }}>Try again</button></div>}
       {!loading && !error && data?.total === 0 && <div className="maptag"><p>No alumni match these filters yet.</p><button className="button" onClick={() => { setFilter(empty); setFind(''); }}>Clear filters</button></div>}</div>
       <aside className="mappanel" aria-live="polite">
         {sel ? <><button className="button" onClick={() => { if (sel.parent) choose(sel.parent); else { request.current++; setSel(null); setPeople(null); } }}>← {sel.parent ? sel.parent.label : `All ${scope === 'india' ? 'states' : 'countries'}`}</button><h2>{sel.label}</h2><p>{sel.count} {sel.count === 1 ? 'alumnus' : 'alumni'}</p>
-          {topCities.length > 0 && <><h3>Cities</h3><ul className="places">{topCities.map((c) => <li key={c.name + c.code}><button type="button" className="linklike" onClick={() => pick.city(c, sel)}><span>{c.name}</span> <b>{c.count}</b></button></li>)}</ul></>}
+          {topCities.length > 0 && <><h3>Cities</h3><ul className="places">{topCities.map((c) => <li key={`${c.code}|${c.stateCode}|${c.name}`}><button type="button" className="linklike" onClick={() => pick.city(c, sel)}><span>{twins.has(`${c.code}|${c.name}`) && c.stateName ? `${c.name}, ${c.stateName}` : c.name}</span> <b>{c.count}</b></button></li>)}</ul></>}
           <h3>Alumni</h3>{people?.loading && <p role="status">Loading…</p>}{people?.error && <p role="alert">Could not load the list.</p>}{people && !people.loading && !people.error && !people.rows.length && <p>No public profiles here yet.</p>}
           <ul className="people">{people?.rows.map((a) => { const company = /^https?:/i.test(a.company || '') ? '' : a.company, place = [a.city, a.country].filter(Boolean).join(', '); return <li key={a.slug}>
             <div className="chips"><span>Batch {a.graduation_year}</span>{a.department && <span>{a.department}</span>}</div>

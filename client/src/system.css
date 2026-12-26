@@ -1,0 +1,29 @@
+/* One source for shared controls and surfaces. Imported last. */
+:root{--r:6px;--control:44px;--edge:#d8cfbb;--navy:#192640;--ease:160ms ease}
+#root :is(input:not([type=checkbox],[type=radio],[type=file],[type=range]),select,textarea){box-sizing:border-box;max-width:100%;min-height:var(--control);border:1px solid var(--edge);border-radius:var(--r);background-color:#fff;color:#24231f;font:inherit;font-size:15px;padding-block:8px;padding-inline-start:12px;transition:border-color var(--ease),box-shadow var(--ease)}
+#root :is(input,select,textarea):not(:disabled):hover{border-color:#8f8675}
+#root :is(input:not([type=checkbox],[type=radio]),select,textarea):focus{border-color:var(--navy);box-shadow:0 0 0 3px #467fa640}
+#root :is(input,select,textarea)[aria-invalid=true]{border-color:#9B2C22}
+#root :is(.button,.confirm-actions button,.auth-card button.button){min-height:var(--control);border-radius:var(--r);font-weight:600}
+#root .button:active:not(:disabled){transform:translateY(1px)}
+#root :is(button,.button):disabled{opacity:.5;cursor:not-allowed}
+#root [aria-busy=true]:is(button,.button)::after{content:"";display:inline-block;width:12px;height:12px;margin-left:8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+#root :is(.panel,.empty,.skeleton i,dialog),.fb-toast{border-radius:var(--r)}
+#root :is(.panel,dialog){border:1px solid var(--edge);box-shadow:none}
+#root dialog::backdrop{background:#19264099}
+#root dialog[open]{animation:rise .18s ease}
+#root dialog h2{font:700 22px 'Playfair Display',Georgia,serif;color:var(--navy);margin-top:0}
+#root .confirm-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:16px}
+.fb-toast{border:1px solid var(--edge);border-left:4px solid var(--navy);background:#fff;animation:rise .2s ease}
+#root table{width:100%;border-collapse:collapse;background:#fff;font-size:14px}
+#root th{text-align:left;font-weight:600;color:var(--navy);border-bottom:2px solid var(--navy)}
+#root :is(th,td){padding:12px}
+#root td{border-bottom:1px solid var(--edge);vertical-align:top}
+#root tbody tr{transition:background-color var(--ease)}#root tbody tr:hover{background:#f8f4ea}
+#root :is(.gallery>*,.batches a){border-radius:var(--r);transition:border-color var(--ease),transform var(--ease)}
+#root :is(.gallery>*,.batches a):hover{border-color:var(--navy);transform:translateY(-2px)}
+.announce{animation:drop .25s ease}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+@keyframes drop{from{opacity:0;transform:translateY(-100%)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important}#root :is(.gallery>*,.batches a,.button):is(:hover,:active){transform:none}}

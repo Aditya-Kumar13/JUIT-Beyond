@@ -89,9 +89,6 @@ table{border-collapse:collapse}th,td{padding:8px 10px;border-bottom:1px solid #e
 .ev-poster{text-decoration:none}
 .section a:not([class]),.dash a:not([class]){color:var(--navy);text-underline-offset:3px}
 
-.admin-ui .adminnav{display:flex;flex-wrap:wrap;gap:.25rem;justify-content:center;padding:.5rem 1rem;background:#fff;border-block:1px solid #D9CBB3}
-.adminnav a{min-height:40px;display:inline-flex;align-items:center;padding:0 1rem;border-radius:4px;color:#192640;text-decoration:none;font-weight:600}
-.adminnav a:hover{background:#F8F7F3}.adminnav a.active{background:#192640;color:#fff}
 .admin-ui main :is(button,.button){min-height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px}
 .admin-ui :is(input:not([type=checkbox],[type=radio]),select){min-height:40px;max-width:100%}
 .admin-ui :is(a,button,input,select,textarea):focus-visible{outline:3px solid #467FA6;outline-offset:2px}
@@ -179,16 +176,38 @@ main .people .cardactions a:hover{background:#D9CBB3;color:#192640}
 #root#root .rcta:is(:focus-visible,:active){outline-color:#9cc4e4}
 /* Phones and tablets only. Desktop is unchanged. */
 @media(max-width:1150px){#root#root .topbar .brand b{display:block;white-space:normal;min-width:0;line-height:1.15}#root#root .topbar .brand{min-width:0}}
-@media(max-width:1024px){
-#root#root .adminnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:8px 12px}
-#root#root .adminnav a{justify-content:center;text-align:center;min-width:0;min-height:44px;padding:4px;font-size:13px;line-height:1.2;border:1px solid #d9cbb3}
-#root#root .adminnav a.active{border-color:#192640}}
 @media(max-width:640px){
 #root#root .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #root#root .tools>*{min-width:0;margin:0;padding:12px}
 .admin-ui label{max-width:100%;min-width:0;overflow-wrap:anywhere;white-space:normal}.admin-ui fieldset{min-width:0;padding-inline:8px}}
 @media(max-width:480px){#root#root .topbar{gap:8px;padding-inline:12px}#root#root .topbar .brand{gap:6px}#root#root .topbar .brand img{width:34px;height:34px;flex:none;object-fit:contain}#root#root .topbar .brand b{font-size:17px}}
-@media(max-width:1024px){#root#root .adminnav a[href='/admin/content']{grid-column:span 2}}
 
 /* Edge and IE add their own reveal button; keep only ours */
 .pw input::-ms-reveal,.pw input::-ms-clear{display:none}
+
+/* Announcement bar, above the header */
+.shell-head{position:relative;z-index:20}
+/* Brand: the JAC file has built-in margin, so its box is larger to match the visible height */
+#root#root .topbar .brand img.jac{height:58px}
+@media(max-width:480px){#root#root .topbar .brand img.jac{width:39px;height:39px;margin-inline:-2px}}
+/* Analytics filters */
+#root .filterbar{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;padding:20px;margin:0 0 16px;background:#fff;border:1px solid var(--line);border-radius:6px}
+#root .filterbar label{display:grid;gap:6px;flex:1 1 180px;min-width:0;font-size:13px;font-weight:500}
+@media(max-width:640px){#root .filterbar{flex-direction:column;align-items:stretch}#root .filterbar label{flex:none}}
+/* Share Your Journey */
+.journey-page{max-width:880px;margin:0 auto;padding:40px 16px 56px}
+.journey-page .auth-card{max-width:none;box-sizing:border-box}
+.fsec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;min-width:0;margin:12px 0 0;padding:16px 0 0;border:0;border-top:1px solid var(--line)}
+.fsec>legend{float:left;width:100%;grid-column:1/-1;padding:0;font:700 20px 'Playfair Display',Georgia,serif}
+.fsec label{display:grid;gap:6px;align-content:start;font-size:13px;font-weight:500}
+.fsec>label:has(textarea),.fsec>fieldset{grid-column:1/-1}
+.fsec>fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0;border:1px solid var(--line);border-radius:4px;padding:12px}
+.req{float:right;margin-left:8px;font-style:normal;font-weight:400;color:#625c50}
+/* Contact */
+.contact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin:28px 0;border-top:2px solid #192640;border-bottom:1px solid var(--line)}
+.contact-grid>div{padding:20px 16px 28px 0}.contact-grid dt{font:700 20px 'Playfair Display',Georgia,serif}
+.contact-grid dd{margin:8px 0 0;overflow-wrap:anywhere}.contact-grid span{color:#625c50;font-size:14px}
+@media(max-width:520px){.fsec,.fsec>fieldset{grid-template-columns:1fr}}
+#root .filterbar .button{min-width:110px;margin:0}
+.announce{background:#192640;color:#F6F1E6;padding:9px 16px;text-align:center;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.announce p{margin:0 auto;max-width:900px}#root .announce a{color:#fff;text-decoration:underline;white-space:nowrap}

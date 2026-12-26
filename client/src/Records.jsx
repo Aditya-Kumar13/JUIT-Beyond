@@ -3,6 +3,8 @@ import { Pager } from './More.jsx';
 import React, { useEffect, useState } from 'react';
 import { Contact, DeptSelect } from './Extras.jsx';
 import { ContactValue } from './ContactField.jsx';
+import { useAdmin } from './admin/AdminLayout.jsx';
+import { Empty, Skeleton, StatusBadge, confirmAction } from './ui.jsx';
 async function call(path, body) {
   const res = await fetch('/api/v1/admin' + path, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => ({}));
@@ -14,7 +16,7 @@ const groups = [['education', 'Education', 'Degree or course', 'Institution', tr
 function Details({ id }) {
   const [items, setItems] = useState(null), [message, setMessage] = useState('');
   useEffect(() => { call(`/records/${id}/details`).then((r) => setItems(r.data)).catch((e) => setMessage(e.message)); }, [id]);
-  if (!items) return <p role="status">{message || 'Loading…'}</p>;
+  if (!items) return message ? <p role="alert">{message}</p> : <Skeleton label="Loading details" />;
   const set = (i, k, v) => setItems(items.map((x, n) => n === i ? { ...x, [k]: v } : x));
   return <section><h3>Career, skills and links</h3>{groups.map(([kind, heading, main, second, years]) => <fieldset className="group" key={kind}><legend>{heading}</legend>
     {items.map((x, i) => x.kind === kind && <div className="fields" key={i}>
@@ -33,7 +35,7 @@ function Danger({ a, data, back }) {
   const [typed, setTyped] = useState(''), [message, setMessage] = useState('');
   const run = (path, body) => call(`/records/${a.id}/${path}`, body).then(back).catch((e) => setMessage(e.message));
   return <section><h3>Archive and deletion</h3>
-    {a.status !== 'archived' && data.canArchive && <button type="button" className="button" onClick={() => window.confirm('Archive this record? It leaves the public site and the default list. You can restore it later.') && run('archive', {})}>Archive record</button>}
+    {a.status !== 'archived' && data.canArchive && <button type="button" className="button" onClick={async () => await confirmAction({ title: 'Archive this record?', text: 'It leaves the public site and the default list. You can restore it later.', confirmLabel: 'Archive', danger: true }) && run('archive', {})}>Archive record</button>}
     {a.status === 'archived' && data.canArchive && <button type="button" className="button" onClick={() => run('restore', {})}>Restore as draft</button>}
     {a.status === 'archived' && data.canDelete && <div className="fields"><p>Permanent deletion cannot be undone. The deletion is recorded in the audit log without private details.</p>
       <input aria-label="Type the full name to confirm" placeholder={`Type “${a.full_name}” to confirm`} value={typed} onChange={(e) => setTyped(e.target.value)} />
@@ -51,7 +53,7 @@ function Duplicates({ done }) {
       {open === i && <div style={{ overflowX: 'auto' }}><table><thead><tr><th></th><th>Keep this one <input type="radio" name="keep" checked={keep === r.a.id} onChange={() => setKeep(r.a.id)} aria-label="Keep first record" /></th><th>Keep this one <input type="radio" name="keep" checked={keep === r.b.id} onChange={() => setKeep(r.b.id)} aria-label="Keep second record" /></th></tr></thead>
         <tbody>{show.map((k) => <tr key={k}><th scope="row">{k.replaceAll('_', ' ')}</th><td>{r.a[k] ?? ''}</td><td>{r.b[k] ?? ''}</td></tr>)}</tbody></table>
         <p>The kept record fills its gaps from the other one. Entries, history and private details from both are kept. The other record is archived and cannot be published.</p>
-        {rows.canMerge ? <button type="button" className="button primary" onClick={() => window.confirm('Merge these records? This archives the other record.') && merge(r.a, r.b)}>Merge into the selected record</button> : <p>You do not have permission to merge.</p>}</div>}</div>)}</section>;
+        {rows.canMerge ? <button type="button" className="button primary" onClick={async () => await confirmAction({ title: 'Merge these records?', text: 'The other record will be archived.', confirmLabel: 'Merge', danger: true }) && merge(r.a, r.b)}>Merge into the selected record</button> : <p>You do not have permission to merge.</p>}</div>}</div>)}</section>;
 }
 function Tools({ done, canCreate }) {
   const [message, setMessage] = useState('');
@@ -65,17 +67,19 @@ function Summary({ a }) {
 }
 export function Records() {
   const empty = { q: '', batch: '', place: '', designation: '', company: '', department: '', status: 'active' };
+  const me = useAdmin();
+  const canContact = ['contacts.email.read', 'contacts.phone.read', 'alumni.contact.read', 'alumni.contact.update'].some((c) => me?.can.includes(c));
   const [data, setData] = useState(), [editing, setEditing] = useState(null), [message, setMessage] = useState(''), [version, setVersion] = useState(0), [page, setPage] = useState(1), [filter, setFilter] = useState(empty), [dups, setDups] = useState(false);
-  useEffect(() => { let live = true; call(`/records?page=${page}&${new URLSearchParams(filter)}`).then((r) => live && setData(r)).catch((e) => live && setMessage(e.message)); return () => { live = false; }; }, [version, page, filter]);
+  useEffect(() => { let live = true; call(`/records?page=${page}&${new URLSearchParams(filter)}`).then((r) => { if (!live) return; if (!r.data.length && page > 1) setPage(Math.min(page - 1, r.pages)); else setData(r); }).catch((e) => live && setMessage(e.message)); return () => { live = false; }; }, [version, page, filter]);
   const change = (k, v) => { setFilter({ ...filter, [k]: v }); setPage(1); };
   async function submit(e) {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.currentTarget));
     try { await call(`/records/${editing.id}`, { ...d, consent: d.consent === 'on' }); setEditing(null); setMessage('Saved.'); setVersion((v) => v + 1); } catch (err) { setMessage(err.message); }
   }
-  useEffect(() => { const id = new URLSearchParams(window.location.search).get('edit'); if (id) call(`/records/${id}/profile`).then((r) => setEditing(r.data)).catch((e) => setMessage(e.message)); }, []);
-  if (!data) return <p role="status">{message || 'Loading…'}</p>;
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get('edit'); if (id) call(`/records/${id}/profile`).then((r) => (r.canEdit ? setEditing(r.data) : setMessage('You do not have permission to edit this record.'))).catch((e) => setMessage(e.message)); }, []);
+  if (!data) return message ? <p role="alert">{message}</p> : <Skeleton rows={6} label="Loading records" />;
   const back = () => { setEditing(null); setVersion((v) => v + 1); };
-  return <><p role="status">{message}</p>{editing ? <><h2>{editing.full_name} <small>({editing.status})</small></h2><Completeness a={editing} /><Summary a={editing} /><form className="fields" key={editing.id} onSubmit={submit}>
+  return <><p role="status">{message}</p>{editing ? <><h2>{editing.full_name} <StatusBadge status={editing.status} /></h2><Completeness a={editing} /><Summary a={editing} /><form className="fields" key={editing.id} onSubmit={submit}>
     {Object.entries(fields).map(([n, label]) => <label key={n}>{label}{n === 'biography' ? <textarea name={n} rows={4} maxLength={3000} defaultValue={editing[n] ?? ''} /> : <input name={n} defaultValue={editing[n] ?? ''} maxLength={200} required={n === 'full_name' || n === 'graduation_year'} />}</label>)}
     <DeptSelect name="department_id" defaultValue={editing.department_id || ''} />
     <label>Status<select name="status" defaultValue={editing.status === 'archived' ? 'draft' : editing.status} disabled={editing.status === 'archived'}><option>draft</option><option>published</option></select></label>
@@ -83,15 +87,15 @@ export function Records() {
     <button className="button primary" disabled={editing.status === 'archived'}>Save changes</button><button type="button" className="ghost" onClick={back}>Back to list</button></form>
     {editing.status === 'archived' && <p>This record is archived. Restore it to edit.</p>}
     {data.canEdit && editing.status !== 'archived' && <><Details key={`d${editing.id}`} id={editing.id} /></>}
-    <Contact key={editing.id} id={editing.id} /><Danger a={editing} data={data} back={back} /></>
+    {canContact && <Contact key={editing.id} id={editing.id} />}<Danger a={editing} data={data} back={back} /></>
     : <><Tools canCreate={data.canCreate} done={() => setVersion((v) => v + 1)} />
       <div className="panel formgrid filters"><label className="wide">Search<input type="search" aria-label="Search" placeholder="Name, email, phone, company, role or place" value={filter.q} onChange={(e) => change('q', e.target.value)} /></label>{[['batch', 'Batch year'], ['place', 'City or country'], ['designation', 'Designation'], ['company', 'Company']].map(([k, label]) => <label key={k}>{label}<input aria-label={label} value={filter[k]} onChange={(e) => change(k, e.target.value)} /></label>)}
         <DeptSelect value={filter.department} onChange={(e) => change('department', e.target.value)} /><label>Show<select value={filter.status} onChange={(e) => change('status', e.target.value)}><option value="active">All except archived</option><option value="draft">Drafts</option><option value="published">Published</option><option value="archived">Archived</option><option value="all">Everything</option></select></label>
         <div className="wide formactions"><button type="button" className="button" onClick={() => { setFilter(empty); setPage(1); }}>Clear filters</button><button type="button" className="button" onClick={() => setDups(!dups)}>{dups ? 'Hide duplicates' : 'Find duplicates'}</button></div></div>
       {dups && <Duplicates done={() => setVersion((v) => v + 1)} />}
-      <p role="status">{data.total} {data.total === 1 ? 'record' : 'records'}{data.total > 0 && ` · page ${data.page} of ${data.pages}`}</p>{!data.data.length && <p>No records found.</p>}
+      <p role="status">{data.total} {data.total === 1 ? 'record' : 'records'}{data.total > 0 && ` · page ${data.page} of ${data.pages}`}</p>{!data.data.length && <Empty title="No records found." text="Try different search words or filters."><button type="button" className="button" onClick={() => { setFilter(empty); setPage(1); }}>Clear filters</button></Empty>}
       <ul className="records">{data.data.map((a) => <li className="record" key={a.id}>
-        <div><strong><Link to={`/admin/alumni/${a.id}`}>{a.full_name}</Link></strong><br /><small>{[`Batch ${a.graduation_year}`, a.department, [a.city, a.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</small><br /><small>{a.status} · {a.complete}% complete</small></div>
+        <div><strong><Link to={`/admin/alumni/${a.id}`}>{a.full_name}</Link></strong><br /><small>{[`Batch ${a.graduation_year}`, a.department, [a.city, a.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</small><br /><small><StatusBadge status={a.status} /> {a.complete}% complete</small></div>
         <div className="contacts">{a.email !== undefined && <ContactValue kind="email" value={a.email} name={a.full_name} />}{a.phone !== undefined && <ContactValue kind="phone" value={a.phone} name={a.full_name} />}</div>
         <div className="actions"><Link className="button" to={`/admin/alumni/${a.id}`}>View profile</Link>{data.canEdit && <button type="button" className="small" aria-label={`${a.status === 'archived' ? 'Open' : 'Edit'} ${a.full_name}`} onClick={() => { setMessage(''); setEditing(a); }}>{a.status === 'archived' ? 'Open' : 'Edit'}</button>}</div></li>)}</ul>
       <Pager page={page} setPage={setPage} full={page < data.pages} /></>}</>;

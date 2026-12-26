@@ -1,0 +1,94 @@
+/* Admin frame, sidebar and shared states. Loaded after ui.css and uses the same colours. */
+.adm{display:flex;align-items:stretch;border-top:1px solid #e3d9c4;border-bottom:1px solid #e3d9c4}
+.adm-main{flex:1;min-width:0}
+.side{flex:none;width:256px;background:#fff;border-right:1px solid #D9CBB3;transition:width .22s ease}
+.side.min{width:72px}
+.side>nav{position:sticky;top:0;max-height:100vh;overflow-y:auto;overflow-x:hidden;display:block;padding:14px 12px 24px;scrollbar-width:thin}
+.side-group{margin-top:16px}
+.side-group ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.side-label{margin:0 0 6px;padding:0 12px;height:14px;font:700 11px/14px 'DM Sans',sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#6b665c;white-space:nowrap;overflow:hidden}
+#root .side-link,#root .side-toggle,#root .side-open{display:flex;align-items:center;gap:12px;min-height:42px;width:100%;margin:0;padding:0 14px;border:0;border-radius:8px;background:none;color:#3c465c;font:500 14px/1.2 'DM Sans',sans-serif;text-align:left;text-decoration:none;white-space:nowrap;cursor:pointer;position:relative;box-shadow:none;transform:none;transition:background-color .15s ease,color .15s ease}
+#root .side-link::before{content:'';display:block;position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:#A6533E;transform:scaleY(0);transition:transform .2s ease}
+#root .side-link:hover,#root .side-toggle:hover,#root .side-open:hover{background:#F6F1E6;color:#192640}
+#root .side-link.active{background:#192640;color:#fff;font-weight:600}
+#root .side-link.active::before{transform:scaleY(1)}
+.side-link svg,.side-toggle svg,.side-open svg{flex:none}
+.side.min .side-text{opacity:0;width:0;overflow:hidden}
+.side.min .side-link,.side.min .side-toggle{gap:0;justify-content:center;padding:0}
+.side.min .side-label{height:1px;margin:0 8px 8px;background:#e3d9c4;color:transparent}
+.side-tip{position:fixed;z-index:60;transform:translateY(-50%);padding:6px 10px;border-radius:6px;background:#192640;color:#fff;font:600 12px 'DM Sans',sans-serif;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px #19264033;animation:fade .12s ease-out}
+
+/* Phone drawer */
+@media(max-width:767px){.adm{flex-direction:column}}
+.side-bar{padding:8px 12px;background:#fff;border-bottom:1px solid #D9CBB3}
+#root .side-bar>.side-open{width:auto;border:1px solid #D9CBB3}
+.side-drawer{position:fixed;inset:0 auto 0 0;margin:0;width:min(300px,86vw);height:100%;max-height:100%;padding:0;border:0;border-right:1px solid #D9CBB3;background:#fff;overflow-y:auto;overscroll-behavior:contain;box-shadow:8px 0 28px #19264030}
+.side-drawer>nav{display:block;padding:12px 12px 32px}
+.side-drawer::backdrop{background:#19264080;animation:fade .2s ease-out}
+.side-drawer.open{animation:drawer-in .2s ease-out}
+.side-drawer.closing{animation:drawer-out .18s ease-in forwards}
+.side-drawer.closing::backdrop{opacity:0;transition:opacity .18s}
+@keyframes drawer-in{from{transform:translateX(-100%)}}
+@keyframes drawer-out{to{transform:translateX(-100%)}}
+@keyframes fade{from{opacity:0}}
+
+/* Breadcrumbs */
+.crumbs ol{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 12px;padding:0;font:500 13px 'DM Sans',sans-serif;color:#6b665c}
+.crumbs li+li::before{content:'/';margin-right:6px;color:#A3A58F}
+.crumbs a{color:#192640;text-underline-offset:3px}
+.adm-main>.crumbs{padding:16px 24px 0}
+.adm-main>.crumbs ol{margin:0}
+
+/* Status badges */
+.badge{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid;border-radius:99px;font:600 12px/1.5 'DM Sans',sans-serif;white-space:nowrap;vertical-align:middle}
+.dash .row span.badge,.tools span.badge{display:inline-flex}
+.dash .row span.badge{color:inherit}
+.badge::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+#root .badge-published,#root .badge-verified{color:#1f6b45;background:#1f6b4512}
+#root .badge-unpublished,#root .badge-draft{color:#7a5300;background:#c8901a18}
+#root .badge-archived{color:#55534d;background:#55534d12}
+#root .badge-unverified{color:#9B2C22;background:#9B2C2210}
+
+/* Loading and empty states */
+.skeleton{display:grid;gap:12px;margin:20px 0;width:100%}
+.skeleton i{display:block;height:44px;border-radius:8px;background:linear-gradient(90deg,#e9e2d2 25%,#f4efe3 45%,#e9e2d2 65%) 0 0/300% 100%;animation:shimmer 1.4s linear infinite}
+.skeleton i:nth-child(3n+2){width:86%}.skeleton i:nth-child(3n){width:68%}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+.empty{text-align:center;padding:36px 20px;border:1px dashed #D9CBB3;border-radius:12px;margin:20px 0}
+.empty h2{font:700 22px 'Playfair Display',Georgia,serif;color:#192640;margin:0 0 8px}
+.empty p{margin:0 auto 12px}.empty .actions{justify-content:center}
+.pic-card{aspect-ratio:3/2;object-fit:cover}
+
+/* Access denied */
+.forbidden{text-align:center}
+.forbidden p{margin-inline:auto}
+.forbidden-mark{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:50%;background:#192640;color:#F8F7F3}
+.forbidden-code{margin:16px 0 0;font:700 14px 'DM Sans',sans-serif;letter-spacing:.2em;color:#A6533E}
+
+/* Confirmation dialog */
+.confirm{width:min(440px,92vw);padding:24px;border:1px solid #D9CBB3;border-radius:12px;background:#fff;color:#192640;box-shadow:0 20px 50px #19264033;animation:pop .16s ease-out}
+.confirm::backdrop{background:#19264080;animation:fade .16s ease-out}
+.confirm h2{margin:0 0 8px;font:700 22px 'Playfair Display',Georgia,serif;overflow-wrap:anywhere}
+.confirm p{margin:0 0 12px;line-height:1.6;overflow-wrap:anywhere}
+.confirm label{display:grid;gap:6px;font-size:14px}
+.confirm-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:20px}
+@keyframes pop{from{opacity:0;transform:scale(.97)}}
+
+/* Toasts (feedback.js) */
+.fb-stack{position:fixed;z-index:100;right:16px;bottom:16px;display:grid;gap:8px;width:min(360px,calc(100vw - 32px))}
+.fb-toast{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;padding:12px 14px;border:1px solid #D9CBB3;border-left:4px solid #1f6b45;border-radius:8px;background:#fff;color:#192640;font:500 14px/1.45 'DM Sans',sans-serif;box-shadow:0 10px 28px #19264026;animation:toast-in .2s ease-out}
+.fb-toast.fb-error{border-left-color:#9B2C22}.fb-toast.fb-warning{border-left-color:#c8901a}
+.fb-toast>span{min-width:0;overflow-wrap:anywhere}
+.fb-toast>button{flex:none;min-width:28px;min-height:28px;border:0;background:none;font-size:18px;line-height:1;color:#192640;cursor:pointer;text-decoration:none}
+.fb-toast.fb-out{opacity:0;transform:translateX(12px);transition:opacity .18s,transform .18s}
+@keyframes toast-in{from{opacity:0;transform:translateY(12px)}}
+
+/* Forms */
+.field-error{display:block;color:#9B2C22;font-size:13px;font-weight:600}
+[aria-invalid=true]{border-color:#9B2C22!important}
+.journey{grid-column:1/-1;display:grid;gap:12px;scroll-margin-top:16px}
+.journey h2{margin:8px 0 0;font:700 22px 'Playfair Display',Georgia,serif}
+.journey p{margin:0}.journey label{display:grid;gap:4px;font-size:13px}
+
+@media(prefers-reduced-motion:reduce){.side,.side-drawer,.side-drawer::backdrop,.side-tip,.skeleton i,.confirm,.confirm::backdrop,.fb-toast,#root .side-link,#root .side-link::before{animation:none!important;transition:none!important}}
+.section form.fields[novalidate],.auth-card form.fields[novalidate]{align-items:start}

@@ -20,8 +20,9 @@ alumniRouter.get('/', async (req, res, next) => {
       if (term) { values.push(`%${term}%`); where.push(`(${columns.map((c) => `${c} ILIKE $${values.length}`).join(' OR ')})`); }
     }
     if (req.query.q) { values.push(`%${String(req.query.q).slice(0,100)}%`); where.push(`(a.full_name ILIKE $${values.length} OR a.company ILIKE $${values.length} OR a.designation ILIKE $${values.length} OR EXISTS(SELECT 1 FROM alumni_details x WHERE x.alumni_id=a.id AND x.kind='skill' AND x.title ILIKE $${values.length}))`); }
-    const sql = `SELECT a.id, a.slug, a.full_name, a.graduation_year, d.name AS department, a.designation, a.company, a.city, a.country, a.higher_education, a.linkedin_url, a.biography, a.industry, (SELECT coalesce(json_agg(json_build_object('kind',x.kind,'title',x.title,'organisation',x.organisation,'start_year',x.start_year,'end_year',x.end_year) ORDER BY x.start_year DESC NULLS LAST),'[]') FROM alumni_details x WHERE x.alumni_id=a.id) AS details FROM alumni a LEFT JOIN departments d ON d.id=a.department_id WHERE ${where.join(' AND ')} ORDER BY ${req.query.sort === 'newest' ? 'a.graduation_year DESC,' : ''} a.full_name LIMIT ${limit} OFFSET ${offset}`;
+    const sql = `SELECT a.id, a.slug, a.full_name, a.graduation_year, d.name AS department, a.designation, a.company, a.city, a.country, a.higher_education, a.linkedin_url, a.biography, a.industry, (SELECT coalesce(json_agg(json_build_object('kind',x.kind,'title',x.title,'organisation',x.organisation,'start_year',x.start_year,'end_year',x.end_year) ORDER BY x.start_year DESC NULLS LAST),'[]') FROM alumni_details x WHERE x.alumni_id=a.id) AS details FROM alumni a LEFT JOIN departments d ON d.id=a.department_id WHERE ${where.join(' AND ')} ORDER BY ${req.query.sort === 'newest' ? 'a.graduation_year DESC,' : ''} a.full_name LIMIT ${limit + 1} OFFSET ${offset}`;
     const result = await pool.query(sql, values);
-    res.json({ success:true, data:result.rows, pagination:{ page, limit } });
+    // One extra row is fetched only to say whether another page exists.
+    res.json({ success:true, data:result.rows.slice(0, limit), pagination:{ page, limit, hasMore: result.rows.length > limit } });
   } catch (err) { next(err); }
 });

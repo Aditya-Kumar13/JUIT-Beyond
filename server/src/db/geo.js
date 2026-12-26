@@ -36,8 +36,8 @@ export function resolve(cityText, countryText) {
     const hits = g.cities.get(`${country.code}|${wanted}`) ?? [];
     // "Hamirpur, Himachal Pradesh" picks the right Hamirpur; otherwise the first listing is used and flagged.
     const hint = rest.length ? norm(rest.join(' ')) : '';
-    const pick = (hint ? hits.find((h) => norm(g.states.get(h.state)?.name) === hint || norm(h.state) === hint) : undefined) ?? hits[0];
-    if (pick) { out.city = { name: pick.name, lat: pick.lat, lng: pick.lng }; out.approximate = hits.length > 1 && !hint; if (country.code === 'IN') out.state = g.states.get(pick.state) ?? null; }
+    const pick = (hint ? hits.find((h) => norm(State.getStateByCodeAndCountry(h.state, country.code)?.name) === hint || norm(h.state) === hint) : undefined) ?? hits[0];
+    if (pick) { out.city = { name: pick.name, lat: pick.lat, lng: pick.lng, stateCode: pick.state ?? null, stateName: State.getStateByCodeAndCountry(pick.state, country.code)?.name ?? null }; out.approximate = hits.length > 1 && !hint; if (country.code === 'IN') out.state = g.states.get(pick.state) ?? null; }
   }
   if (cache.size > 50000) cache.clear();
   cache.set(key, out); return out;

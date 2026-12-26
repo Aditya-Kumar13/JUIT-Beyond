@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import { Skeleton, Button, Field } from './ui.jsx';
+import { DeptSelect } from './Extras.jsx';
+const blank = { from: '', to: '', departmentId: '' };
 const colors = ['#192640', '#467FA6', '#A6533E', '#A3A58F', '#D9CBB3', '#6d7f99'];
 function Bars({ title, list }) {
   const max = Math.max(1, ...list.map((r) => r.count));
@@ -14,14 +17,15 @@ function Donut({ title, list, note }) {
   return <section className="panel chart"><h3>{title}</h3>{note && <small>{note}</small>}{!total ? <p>No data for this period.</p> : <div className="donut"><div aria-hidden="true" style={{ background: `conic-gradient(${stops})` }}><b>{total}</b></div><ul>{list.map((r, i) => <li key={r.label}><i style={{ background: colors[i % 6] }} />{r.label}: {r.count} ({Math.round((r.count / total) * 100)}%)</li>)}</ul></div>}</section>;
 }
 export function Charts({ version }) {
-  const [draft, setDraft] = useState({ from: '', to: '' }), [range, setRange] = useState(draft), [data, setData] = useState(), [error, setError] = useState('');
+  const [draft, setDraft] = useState(blank), [invalid, setInvalid] = useState(''), [range, setRange] = useState(draft), [data, setData] = useState(), [error, setError] = useState('');
   useEffect(() => { let live = true; setData(); setError(''); fetch(`/api/v1/admin/analytics?${new URLSearchParams(range)}`).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.message); if (live) setData(j); }).catch((e) => live && setError(e.message)); return () => { live = false; }; }, [range, version]);
   const [subs, setSubs] = useState({});
   useEffect(() => { fetch(`/api/v1/admin/stats?${new URLSearchParams(range)}`).then((r) => r.ok ? r.json() : {}).then(setSubs).catch(() => setSubs({})); }, [range]);
   const t = data?.totals;
   const top = (list) => list.length > 6 ? [...list.slice(0, 5), { label: 'Other', count: list.slice(5).reduce((n, r) => n + r.count, 0) }] : list;
-  return <><form className="range" onSubmit={(e) => { e.preventDefault(); setRange(draft); }}>{['from', 'to'].map((k) => <label key={k}>Added {k}<input type="date" value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} /></label>)}<button className="button primary">Apply</button><button type="button" className="button" onClick={() => { setDraft({ from: '', to: '' }); setRange({ from: '', to: '' }); }}>Reset</button></form>
-    <p role="status">{error || (!data && 'Loading…')}</p>
+  return <><form className="filterbar" noValidate onSubmit={(e) => { e.preventDefault(); const bad = draft.from && draft.to && draft.from > draft.to; setInvalid(bad ? '“Added from” must be on or before “Added to”.' : ''); if (!bad) setRange(draft); }}><DeptSelect version={version} any="All departments" value={draft.departmentId} onChange={(e) => setDraft({ ...draft, departmentId: e.target.value })} />{['from', 'to'].map((k) => <Field key={k} label={`Added ${k}`} type="date" value={draft[k]} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />)}<Button primary>Apply</Button><Button type="button" onClick={() => { setDraft(blank); setRange(blank); setInvalid(''); }}>Reset</Button></form>
+    {invalid && <p className="field-error" role="alert">{invalid}</p>}{range.departmentId && <p>Submission counts cover all departments.</p>}
+    {error ? <p role="alert">{error}</p> : !data && <Skeleton rows={4} label="Loading charts" />}
     {data && <><dl className="stats">{[['Total alumni', t.total], ['Published', t.published], ['Archived', t.archived], ['Batches', t.batches], ['Departments', t.departments], ['With email', t.email], ['With phone', t.phone], ...Object.entries(subs).filter(([k]) => k.startsWith('Submissions'))].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       <Bars title="Alumni by passing-out year" list={[...data.batches].sort((a, b) => a.label - b.label)} />
       <div className="chart-grid"><Donut title="Publication status" list={data['By status']} /><Donut title="Alumni by country" list={top(data['By country'])} /><Donut title="Profile completeness" note="Share of nine profile fields that are filled in." list={data.completeness} />

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useAdmin } from './admin/AdminLayout.jsx';
 const names = { name: 'Name', completed: 'Completion date', scroll: 'Scroll year', email: 'Email', phone: 'Phone', reg: 'Registration no.', roll: 'Roll no.', branch: 'Branch', city: 'City', country: 'Country', role: 'Designation', company: 'Company', industry: 'Industry', linkedin: 'LinkedIn', study: 'Higher education', father: 'Father’s name', admitted: 'Academic year', course: 'Course', source: 'Source' };
 const label = { new: 'New record', update: 'Update existing', unchanged: 'Unchanged', review: 'Needs your decision', invalid: 'Invalid' };
 async function api(path, options) {
@@ -7,11 +8,12 @@ async function api(path, options) {
   return json;
 }
 export default function Transfer() {
-  const [file, setFile] = useState(null), [mode, setMode] = useState('update'), [map, setMap] = useState({}), [preview, setPreview] = useState(null), [decisions, setDecisions] = useState({}), [onlyIssues, setOnlyIssues] = useState(false);
-  const [job, setJob] = useState(null), [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [history, setHistory] = useState([]), [filter, setFilter] = useState({}), [can, setCan] = useState([]);
+  const can = useAdmin()?.can ?? [], canImport = can.includes('alumni.import'), canExport = can.includes('alumni.export'), canUpdate = can.includes('alumni.update');
+  const [file, setFile] = useState(null), [mode, setMode] = useState(() => (canUpdate ? 'update' : 'insert')), [map, setMap] = useState({}), [preview, setPreview] = useState(null), [decisions, setDecisions] = useState({}), [onlyIssues, setOnlyIssues] = useState(false);
+  const [job, setJob] = useState(null), [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [history, setHistory] = useState([]), [filter, setFilter] = useState({});
   const timer = useRef();
   const load = () => api('/history').then((r) => setHistory(r.data)).catch(() => {});
-  useEffect(() => { load(); fetch('/api/v1/admin/me').then((r) => r.json()).then((r) => { setCan(r.can || []); if (r.can && !r.can.includes('alumni.update')) setMode('insert'); }).catch(() => {}); return () => clearInterval(timer.current); }, []);
+  useEffect(() => { if (canImport) load(); return () => clearInterval(timer.current); }, [canImport]);
   const reset = () => { setPreview(null); setJob(null); setDecisions({}); };
   async function doPreview(nextMap = map) {
     setBusy(true); setMessage(''); reset();
@@ -36,8 +38,8 @@ export default function Transfer() {
     - Object.entries(decisions).filter(([n, d]) => d.action === 'skip' && ['new', 'update'].includes(preview.rows.find((r) => r.n === Number(n))?.status)).length
     + Object.entries(decisions).filter(([n, d]) => d.action !== 'skip' && preview.rows.find((r) => r.n === Number(n))?.status === 'review').length : 0;
   const rows = preview?.rows.filter((r) => !onlyIssues || r.status === 'invalid' || r.status === 'review' || r.warnings.length) ?? [];
-  return <><div className="fields"><label>Excel (.xlsx) or CSV file<input type="file" accept=".xlsx,.csv" disabled={busy} onChange={(e) => { setFile(e.target.files[0] || null); setMap({}); reset(); setMessage(''); }} /></label>
-    <label>Mode<select value={mode} onChange={(e) => { setMode(e.target.value); reset(); }}><option value="insert">Add new records only</option><option value="update">Add new and update matches</option></select></label>
+  return <>{canImport && <><div className="fields"><label>Excel (.xlsx) or CSV file<input type="file" accept=".xlsx,.csv" disabled={busy} onChange={(e) => { setFile(e.target.files[0] || null); setMap({}); reset(); setMessage(''); }} /></label>
+    <label>Mode<select value={mode} onChange={(e) => { setMode(e.target.value); reset(); }}><option value="insert">Add new records only</option>{canUpdate && <option value="update">Add new and update matches</option>}</select></label>
     <button className="button" disabled={!file || busy} onClick={() => doPreview()}>Preview</button></div>
   {mode === 'update' && <p>Update mode replaces stored values, including email and phone, with the filled cells in your file. Blank cells never erase anything. Check the old and new values below before you confirm.</p>}
   <p role="status">{busy && !job ? 'Working…' : message}</p>
@@ -61,9 +63,9 @@ export default function Transfer() {
           <small>{[...r.notes, ...r.warnings, ...(r.status === 'review' ? r.candidates.map((c) => `matches ${c.name}: ${c.reasons.join(', ')}`) : [])].join('; ')}</small></td></tr>)}</tbody></table></div>
     {preview.counts.total > preview.shown && <p>Showing {preview.shown} rows, those needing attention first. All rows are checked and included in the report.</p>}
     <a className="button" href={`/api/v1/admin/transfer/jobs/${preview.jobId}/report`}>Download issue report</a>
-    <button className="button primary" disabled={busy || writes < 1} onClick={confirm}>Confirm import</button></>}
-  <h3>Export</h3><p>Your export includes: name, batch, location, role and company{can.includes('contacts.email.export') ? ', email' : ''}{can.includes('contacts.phone.export') ? ', phone' : ''}. {!can.includes('contacts.email.export') && !can.includes('contacts.phone.export') ? 'Email and phone are left out because you do not have permission to export them.' : ''}</p>
-  <div className="fields">{['batch', 'department', 'country', 'company'].map((k) => <input key={k} aria-label={k} placeholder={`${k} (optional)`} onChange={(e) => setFilter({ ...filter, [k]: e.target.value })} />)}<a className="button" href={`/api/v1/admin/transfer/export?${new URLSearchParams(filter)}`} download>Export CSV</a></div>
-  <h3>Import history</h3>{!history.length && <p>No imports yet.</p>}{history.length > 0 && <div style={{ overflowX: 'auto' }}><table className="stack"><thead><tr><th>File</th><th>By</th><th>When</th><th>Status</th><th>Rows</th><th>Added</th><th>Updated</th><th>Skipped</th><th>Failed</th><th>Report</th></tr></thead>
-    <tbody>{history.map((h) => <tr key={h.id}><td data-label="File">{h.file_name}</td><td data-label="By">{h.admin}</td><td data-label="When">{new Date(h.completed_at || h.created_at).toLocaleString()}</td><td data-label="Status">{h.status === 'previewed' ? 'previewed only' : h.status}{h.error && `: ${h.error}`}</td><td data-label="Rows">{h.total_rows}</td><td data-label="Added">{h.added}</td><td data-label="Updated">{h.updated}</td><td data-label="Skipped">{h.skipped}</td><td data-label="Failed">{h.failed_rows}</td><td data-label="Report"><a href={`/api/v1/admin/transfer/jobs/${h.id}/report`}>Download</a></td></tr>)}</tbody></table></div>}</>;
+    <button className="button primary" disabled={busy || writes < 1} onClick={confirm}>Confirm import</button></>}</>}
+  {canExport && <><h3>Export</h3><p>Your export includes: name, batch, location, role and company{can.includes('contacts.email.export') ? ', email' : ''}{can.includes('contacts.phone.export') ? ', phone' : ''}. {!can.includes('contacts.email.export') && !can.includes('contacts.phone.export') ? 'Email and phone are left out because you do not have permission to export them.' : ''}</p>
+  <div className="fields">{['batch', 'department', 'country', 'company'].map((k) => <input key={k} aria-label={k} placeholder={`${k} (optional)`} onChange={(e) => setFilter({ ...filter, [k]: e.target.value })} />)}<a className="button" href={`/api/v1/admin/transfer/export?${new URLSearchParams(filter)}`} download>Export CSV</a></div></>}
+  {canImport && <><h3>Import history</h3>{!history.length && <p>No imports yet.</p>}{history.length > 0 && <div style={{ overflowX: 'auto' }}><table className="stack"><thead><tr><th>File</th><th>By</th><th>When</th><th>Status</th><th>Rows</th><th>Added</th><th>Updated</th><th>Skipped</th><th>Failed</th><th>Report</th></tr></thead>
+    <tbody>{history.map((h) => <tr key={h.id}><td data-label="File">{h.file_name}</td><td data-label="By">{h.admin}</td><td data-label="When">{new Date(h.completed_at || h.created_at).toLocaleString()}</td><td data-label="Status">{h.status === 'previewed' ? 'previewed only' : h.status}{h.error && `: ${h.error}`}</td><td data-label="Rows">{h.total_rows}</td><td data-label="Added">{h.added}</td><td data-label="Updated">{h.updated}</td><td data-label="Skipped">{h.skipped}</td><td data-label="Failed">{h.failed_rows}</td><td data-label="Report"><a href={`/api/v1/admin/transfer/jobs/${h.id}/report`}>Download</a></td></tr>)}</tbody></table></div>}</>}</>;
 }

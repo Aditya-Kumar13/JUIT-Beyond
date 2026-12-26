@@ -24,8 +24,10 @@ adminExtras.post('/departments', need('alumni.update'), wrap(async (req, res) =>
 adminExtras.get('/analytics', need('alumni.read'), wrap(async (req, res) => {
   const [from, to] = [req.query.from, req.query.to].map((v) => v || null);
   if ([from, to].some((v) => v && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v)))) || (from && to && from > to)) return res.status(422).json({ message: 'Choose a valid date range.' });
-  // Both values are validated above, so they are safe to place in the query.
-  const range = `TRUE${from ? ` AND a.created_at>='${from}'::date` : ''}${to ? ` AND a.created_at<'${to}'::date+1` : ''}`;
+  const dep = req.query.departmentId || null;
+  if (dep && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(dep)) return res.status(422).json({ message: 'Choose a valid department.' });
+  // All three values are validated above, so they are safe to place in the query.
+  const range = `TRUE${from ? ` AND a.created_at>='${from}'::date` : ''}${to ? ` AND a.created_at<'${to}'::date+1` : ''}${dep ? ` AND a.department_id='${dep}'` : ''}`;
   const group = (col, src = 'alumni a', limit = 15) => rows(`SELECT ${col} AS label, count(*)::int AS count FROM ${src} WHERE ${range} GROUP BY 1 ORDER BY 2 DESC LIMIT ${limit}`);
   const [totals] = await rows(`SELECT count(*)::int AS total, count(*) FILTER (WHERE status='published')::int AS published, count(*) FILTER (WHERE status='archived')::int AS archived, count(DISTINCT graduation_year)::int AS batches, count(DISTINCT department_id)::int AS departments, count(c.email_ciphertext)::int AS email, count(c.phone_ciphertext)::int AS phone FROM alumni a LEFT JOIN alumni_contacts c ON c.alumni_id=a.id WHERE ${range}`);
   const completeness = await rows(`SELECT CASE WHEN x.complete<34 THEN '0 to 33%' WHEN x.complete<67 THEN '34 to 66%' ELSE '67 to 100%' END AS label, count(*)::int AS count FROM (SELECT ${cols} FROM alumni WHERE id IN (SELECT a.id FROM alumni a WHERE ${range})) x GROUP BY 1 ORDER BY 1`);
