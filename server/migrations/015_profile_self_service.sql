@@ -1,0 +1,2 @@
+ALTER TABLE alumni ADD COLUMN privacy JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE alumni_submissions ADD COLUMN extras JSONB NOT NULL DEFAULT '{}';

@@ -1,0 +1,31 @@
+{
+  "name": "@juit-beyond/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test \"test/**/*.test.js\"",
+    "db:migrate": "node src/db/migrate.js",
+    "create-admin": "node src/db/create-admin.js",
+    "import": "node src/db/import.js",
+    "import:undo": "node src/db/undo-import.js",
+    "test:unit": "node --test \"test/unit/*.test.js\"",
+    "test:integration": "node --test --test-concurrency=1 \"test/*.test.js\""
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "country-state-city": "^3.2.1",
+    "csv-parse": "^7.0.3",
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "express-session": "^1.18.1",
+    "helmet": "^8.0.0",
+    "nodemailer": "^10.6.10",
+    "pg": "^8.13.1",
+    "zod": "^4.6.7"
+  }
+}
