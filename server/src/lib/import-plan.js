@@ -1,4 +1,5 @@
 // Turns spreadsheet rows into a plan (new / update / unchanged / review / invalid). Pure: the caller does all reading and writing.
+import { degreeOf } from './degree.js';
 import { addToIndex, createIndex, diffRow, matchRow, normName } from './matching.js';
 
 export function yearOf(v = '') { const full = String(v).match(/(19|20)\d\d/g); if (full) return Number(full.at(-1)); const short = String(v).match(/[-/ .](\d\d)$/); return short ? 2000 + Number(short[1]) : NaN; }
@@ -7,6 +8,9 @@ export function parseRow(col, { n, row }) {
   const v = Object.fromEntries(Object.entries(col).map(([k, i]) => { const t = String(row[i] ?? '').trim().replace(/^'(?=[=+\-@])/, ''); return [k, /^(na|n\/a|nil|-+)$/i.test(t) ? '' : t]; }));
   for (const k of ['name', 'completed', 'scroll', 'email', 'phone', 'reg', 'roll', 'linkedin', 'branch', 'father']) v[k] ??= '';
   const errors = [], missing = [], warnings = [], y = yearOf(v.completed) || yearOf(v.scroll);
+  const degree = degreeOf(v.degree);
+  if (degree === null) errors.push(`invalid JUIT degree level "${v.degree}": use BTech, MTech, PhD, Not Applicable or Needs Review`);
+  v.degree = degree ?? '';
   if (!v.name) { errors.push('missing name'); missing.push('name'); }
   if (!(y >= 1960 && y <= 2100)) { errors.push('missing or invalid completion year'); if (!v.completed && !v.scroll) missing.push('completion year'); }
   const email = (v.email.match(/[^\s,;/]+@[^\s,;/]+\.[a-z]+/i)?.[0] || '').toLowerCase();
@@ -20,7 +24,7 @@ export function parseRow(col, { n, row }) {
 }
 
 /** The shape the matcher and the diff work with. */
-export const identity = (p) => ({ name: p.v.name, year: p.y, email: p.email, phone: p.phone, reg: p.reg, department: p.v.branch, city: p.v.city, country: p.v.country, role: p.v.role, company: p.v.company, study: p.v.study, linkedin: p.linkedin, industry: p.v.industry, roll: p.v.roll, father: p.v.father, admitted: p.v.admitted, course: p.v.course, scroll: p.v.scroll });
+export const identity = (p) => ({ name: p.v.name, year: p.y, email: p.email, phone: p.phone, reg: p.reg, department: p.v.branch, city: p.v.city, country: p.v.country, role: p.v.role, company: p.v.company, study: p.v.study, degree: p.v.degree, linkedin: p.linkedin, industry: p.v.industry, roll: p.v.roll, father: p.v.father, admitted: p.v.admitted, course: p.v.course, scroll: p.v.scroll });
 
 /**
  * @param existing records currently stored (identity shape plus id and status)

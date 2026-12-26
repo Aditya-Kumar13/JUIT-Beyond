@@ -36,7 +36,7 @@ test('map data: aggregation, filters, lists and privacy', async (t) => {
   assert.equal((await get(`/maps/world?company=${tag}&batch=1999`)).total, 0);
   const city = await get(`/map-alumni?type=city&code=IN&city=Gurgaon&company=${tag}`);
   assert.deepEqual(city.data.map((p) => p.full_name), [`b ${tag}`]);
-  assert.deepEqual(Object.keys(city.data[0]).sort(), ['city', 'company', 'country', 'department', 'designation', 'full_name', 'graduation_year', 'linkedin_url', 'slug']);
+  assert.deepEqual(Object.keys(city.data[0]).sort(), ['city', 'company', 'country', 'department', 'designation', 'full_name', 'graduation_year', 'juit_degree_level', 'linkedin_url', 'slug']);
   const state = await get(`/map-alumni?type=state&state=Himachal%20Pradesh&company=${tag}`);
   assert.deepEqual(state.data.map((p) => p.full_name), [`a ${tag}`]);
   assert.equal((await get(`/map-alumni?type=country&code=AU&company=${tag}`)).total, 1);

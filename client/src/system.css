@@ -27,3 +27,4 @@
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @keyframes drop{from{opacity:0;transform:translateY(-100%)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important}#root :is(.gallery>*,.batches a,.button):is(:hover,:active){transform:none}}
+.degree{display:inline-block;margin:4px 0;padding:2px 8px;border:1px solid var(--navy);border-radius:var(--r);font:600 12px/1.5 'DM Sans',sans-serif;color:var(--navy);white-space:nowrap}

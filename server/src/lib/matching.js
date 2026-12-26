@@ -83,7 +83,7 @@ export function matchRow(row, index, { namesakeInFile = false } = {}) {
 }
 
 // Fields an import may change, in the order they are shown. Name and batch identify the person and are never overwritten.
-export const UPDATABLE = ['email', 'phone', 'department', 'city', 'country', 'role', 'company', 'study', 'linkedin', 'industry', 'reg', 'roll', 'father', 'admitted', 'course', 'scroll'];
+export const UPDATABLE = ['email', 'phone', 'department', 'city', 'country', 'role', 'company', 'study', 'degree', 'linkedin', 'industry', 'reg', 'roll', 'father', 'admitted', 'course', 'scroll'];
 
 /** Blank cells never appear here, so they can never erase a stored value. */
 export function diffRow(row, record) {

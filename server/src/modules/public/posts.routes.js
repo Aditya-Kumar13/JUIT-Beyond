@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { pool } from '../../db/pool.js';
 import { slugify } from '../../db/crypto.js';
 import { isGoogleFormUrl } from '../../lib/validate.js';
-const cols = `id,image_url,kind,slug,title,body,published,event_date::text AS event_date,featured,created_at,(SELECT json_build_object('slug',a.slug,'name',a.full_name) FROM alumni a WHERE a.id=posts.alumni_id AND a.status=\'published\' AND a.public_profile_consent) AS person`;
+const cols = `id,image_url,kind,slug,title,body,published,event_date::text AS event_date,featured,created_at,(SELECT json_build_object('slug',a.slug,'name',a.full_name,'batch',a.graduation_year) FROM alumni a WHERE a.id=posts.alumni_id AND a.status=\'published\' AND a.public_profile_consent) AS person`;
 const order = 'ORDER BY featured DESC, posts.event_date DESC NULLS LAST, created_at DESC LIMIT 100';
 // Event-only columns are read separately, so stories and achievements never depend on them.
 async function withEventFields(rows) {

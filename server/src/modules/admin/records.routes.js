@@ -1,3 +1,4 @@
+import { DEGREES } from '../../lib/degree.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../../db/pool.js';
@@ -6,18 +7,18 @@ export const recordsRouter = Router();
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 const denied = (res) => res.status(403).json({ message: 'You do not have permission for this.' });
 const text = z.string().trim().max(200);
-const schema = z.object({ full_name: text.min(2), graduation_year: z.coerce.number().int().min(1960).max(2100), city: text, country: text, industry: text, designation: text, company: text, higher_education: text,
+const schema = z.object({ full_name: text.min(2), graduation_year: z.coerce.number().int().min(1960).max(2100), city: text, country: text, industry: text, designation: text, company: text, higher_education: text, juit_degree_level: z.enum(DEGREES).optional(),
   linkedin_url: z.union([z.literal(''), z.string().url().startsWith('https://')]), department_id: z.union([z.literal(''), z.string().uuid()]), status: z.enum(['draft', 'published', 'archived']), consent: z.boolean(), biography: z.string().max(3000).default('') });
 const details = z.array(z.object({ kind: z.enum(['education', 'experience', 'skill', 'certification', 'achievement', 'link']), title: text.min(1), organisation: text.default(''), start_year: z.coerce.number().int().min(0).max(2100).nullish(), end_year: z.coerce.number().int().min(0).max(2100).nullish() })).max(100);
 const audit = (req, action, id) => pool.query(`INSERT INTO audit_logs(actor_admin_id,action,entity_type,entity_id,ip_address) VALUES($1,$2,'alumni',$3,$4)`, [req.adminId, action, id, req.ip]);
 recordsRouter.post('/', wrap(async (req, res) => {
   if (!req.can('alumni.create')) return denied(res);
-  const p = z.object({ full_name: text.min(2), graduation_year: schema.shape.graduation_year }).safeParse(req.body);
+  const p = z.object({ full_name: text.min(2), graduation_year: schema.shape.graduation_year, juit_degree_level: schema.shape.juit_degree_level }).safeParse(req.body);
   if (!p.success) return res.status(422).json({ message: 'Enter a name and graduation year.' });
-  const { id } = (await pool.query('INSERT INTO alumni(slug,full_name,graduation_year) VALUES($1,$2,$3) RETURNING id', [slugify(p.data.full_name), p.data.full_name, p.data.graduation_year])).rows[0];
+  const { id } = (await pool.query('INSERT INTO alumni(slug,full_name,graduation_year,juit_degree_level) VALUES($1,$2,$3,$4) RETURNING id', [slugify(p.data.full_name), p.data.full_name, p.data.graduation_year, p.data.juit_degree_level ?? 'Needs Review'])).rows[0];
   await audit(req, 'alumni.create', id); res.json({ id });
 }));
-export const cols = `(SELECT name FROM departments d WHERE d.id=alumni.department_id) AS department,id,full_name,graduation_year,city,country,industry,designation,company,higher_education,linkedin_url,department_id,status,public_profile_consent AS consent,biography,(SELECT count(*)::int*100/9 FROM unnest(ARRAY[city,country,designation,company,higher_education,linkedin_url,biography,department_id::text,graduation_year::text]) v WHERE nullif(v,'') IS NOT NULL) AS complete`;
+export const cols = `(SELECT name FROM departments d WHERE d.id=alumni.department_id) AS department,id,full_name,graduation_year,city,country,industry,designation,company,higher_education,juit_degree_level,linkedin_url,department_id,status,public_profile_consent AS consent,biography,(SELECT count(*)::int*100/9 FROM unnest(ARRAY[city,country,designation,company,higher_education,linkedin_url,biography,department_id::text,graduation_year::text]) v WHERE nullif(v,'') IS NOT NULL) AS complete`;
 const withAudit = (req, action, id, meta) => pool.query(`INSERT INTO audit_logs(actor_admin_id,action,entity_type,entity_id,metadata,ip_address) VALUES($1,$2,'alumni',$3,$4,$5)`, [req.adminId, action, id, meta, req.ip]);
 recordsRouter.param('id', (req, res, next, id) => /^[0-9a-f-]{36}$/i.test(id) ? next() : res.status(404).json({ message: 'Not found.' }));
 // Every stored column is returned, so fields added later appear without code changes.
@@ -70,7 +71,7 @@ recordsRouter.post('/merge', wrap(async (req, res) => {
     const both = (await db.query(`SELECT id,slug,full_name,status FROM alumni WHERE id=ANY($1) ORDER BY id FOR UPDATE`, [[keepId, mergeId]])).rows;
     if (both.length !== 2 || both.some((r) => r.status === 'archived')) { await db.query('ROLLBACK'); return res.status(409).json({ message: 'Both records must exist and not be archived.' }); }
     const gone = both.find((r) => r.id === mergeId);
-    await db.query(`UPDATE alumni k SET city=coalesce(nullif(k.city,''),m.city),country=coalesce(nullif(k.country,''),m.country),designation=coalesce(nullif(k.designation,''),m.designation),company=coalesce(nullif(k.company,''),m.company),higher_education=coalesce(nullif(k.higher_education,''),m.higher_education),linkedin_url=coalesce(nullif(k.linkedin_url,''),m.linkedin_url),biography=coalesce(nullif(k.biography,''),m.biography),profile_image_url=coalesce(k.profile_image_url,m.profile_image_url),department_id=coalesce(k.department_id,m.department_id),updated_at=now() FROM alumni m WHERE k.id=$1 AND m.id=$2`, [keepId, mergeId]);
+    await db.query(`UPDATE alumni k SET juit_degree_level=CASE WHEN k.juit_degree_level='Needs Review' THEN m.juit_degree_level ELSE k.juit_degree_level END,city=coalesce(nullif(k.city,''),m.city),country=coalesce(nullif(k.country,''),m.country),designation=coalesce(nullif(k.designation,''),m.designation),company=coalesce(nullif(k.company,''),m.company),higher_education=coalesce(nullif(k.higher_education,''),m.higher_education),linkedin_url=coalesce(nullif(k.linkedin_url,''),m.linkedin_url),biography=coalesce(nullif(k.biography,''),m.biography),profile_image_url=coalesce(k.profile_image_url,m.profile_image_url),department_id=coalesce(k.department_id,m.department_id),updated_at=now() FROM alumni m WHERE k.id=$1 AND m.id=$2`, [keepId, mergeId]);
     await db.query(`UPDATE alumni SET profile_image_url=NULL WHERE id=$2 AND profile_image_url IS NOT DISTINCT FROM (SELECT profile_image_url FROM alumni WHERE id=$1)`, [keepId, mergeId]);
     // Contacts: one email and one phone per record, so a differing second value is kept in the private student record.
     const c = async (id) => (await db.query('SELECT * FROM alumni_contacts WHERE alumni_id=$1', [id])).rows[0];
@@ -170,8 +171,8 @@ recordsRouter.post('/:id', wrap(async (req, res) => {
   try {
     await db.query('BEGIN');
     await db.query("SELECT set_config('app.actor',$1,true), set_config('app.consent_source','admin record edit',true)", [req.adminId]);
-    await db.query('UPDATE alumni SET full_name=$2,graduation_year=$3,city=$4,country=$5,designation=$6,company=$7,higher_education=$8,linkedin_url=$9,status=$10,public_profile_consent=$11,department_id=$12,biography=$13,industry=$14,updated_at=now() WHERE id=$1',
-    [id, d.full_name, d.graduation_year, d.city, d.country, d.designation, d.company, d.higher_education, d.linkedin_url || null, d.status, d.consent, d.department_id || null, d.biography, d.industry]);
+    await db.query('UPDATE alumni SET full_name=$2,graduation_year=$3,city=$4,country=$5,designation=$6,company=$7,higher_education=$8,linkedin_url=$9,status=$10,public_profile_consent=$11,department_id=$12,biography=$13,industry=$14,juit_degree_level=coalesce($15,juit_degree_level),updated_at=now() WHERE id=$1',
+    [id, d.full_name, d.graduation_year, d.city, d.country, d.designation, d.company, d.higher_education, d.linkedin_url || null, d.status, d.consent, d.department_id || null, d.biography, d.industry, d.juit_degree_level ?? null]);
     await db.query('COMMIT');
   } catch (e) { await db.query('ROLLBACK'); throw e; } finally { db.release(); }
   await pool.query(`INSERT INTO audit_logs(actor_admin_id,action,entity_type,entity_id,ip_address) VALUES($1,'alumni.update','alumni',$2,$3)`, [req.adminId, id, req.ip]);

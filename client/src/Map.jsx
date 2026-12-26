@@ -1,3 +1,4 @@
+import { DegreeBadge } from './ui.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import L from 'leaflet';
@@ -108,7 +109,7 @@ export default function AlumniMap() {
           {topCities.length > 0 && <><h3>Cities</h3><ul className="places">{topCities.map((c) => <li key={`${c.code}|${c.stateCode}|${c.name}`}><button type="button" className="linklike" onClick={() => pick.city(c, sel)}><span>{twins.has(`${c.code}|${c.name}`) && c.stateName ? `${c.name}, ${c.stateName}` : c.name}</span> <b>{c.count}</b></button></li>)}</ul></>}
           <h3>Alumni</h3>{people?.loading && <p role="status">Loading…</p>}{people?.error && <p role="alert">Could not load the list.</p>}{people && !people.loading && !people.error && !people.rows.length && <p>No public profiles here yet.</p>}
           <ul className="people">{people?.rows.map((a) => { const company = /^https?:/i.test(a.company || '') ? '' : a.company, place = [a.city, a.country].filter(Boolean).join(', '); return <li key={a.slug}>
-            <div className="chips"><span>Batch {a.graduation_year}</span>{a.department && <span>{a.department}</span>}</div>
+            <div className="chips"><span>Batch {a.graduation_year}</span><DegreeBadge value={a.juit_degree_level} />{a.department && <span>{a.department}</span>}</div>
             <h4>{a.full_name}</h4>
             {a.designation && <p className="role">{a.designation}</p>}{company && <p className="company">{company}</p>}
             {place && <p className="place"><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.800 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>{place}</p>}

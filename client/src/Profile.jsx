@@ -1,3 +1,4 @@
+import { DegreeBadge } from './ui.jsx';
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { postPath } from './lib/paths.js';
@@ -6,7 +7,7 @@ export function ProfileView({ a }) {
   const [posts, setPosts] = useState([]);
   useEffect(() => { let live = true; setPosts([]); fetch(`/api/v1/public/posts?alumni=${encodeURIComponent(a.slug)}`).then((r) => r.json()).then((r) => live && setPosts(r.data || [])).catch(() => {}); return () => { live = false; }; }, [a.slug]);
   const work = [a.designation, /^https?:/i.test(a.company || '') ? '' : a.company].filter(Boolean).join(' at ');
-  const facts = [['Designation', a.designation], ['Company', a.company], ['Higher studies', a.higher_education], ['Batch', <Link to={`/batches/${a.graduation_year}`}>{a.graduation_year}</Link>], ['Department', a.department], ['Location', [a.city, a.country].filter(Boolean).join(', ')], ['Industry', a.industry]].filter(([, v]) => v);
+  const facts = [['Designation', a.designation], ['Company', a.company], ['Higher studies', a.higher_education], ['JUIT degree', ['BTech', 'MTech', 'PhD'].includes(a.juit_degree_level) && <DegreeBadge value={a.juit_degree_level} />], ['Batch', <Link to={`/batches/${a.graduation_year}`}>{a.graduation_year}</Link>], ['Department', a.department], ['Location', [a.city, a.country].filter(Boolean).join(', ')], ['Industry', a.industry]].filter(([, v]) => v);
   const of = (kind) => a.details.filter((x) => x.kind === kind);
   const years = (x) => (x.start_year || x.end_year) && <small>{x.start_year ? `${x.start_year} to ${x.end_year || 'present'}` : x.end_year}</small>;
   const block = (title, body) => body && <section><h3>{title}</h3>{body}</section>;

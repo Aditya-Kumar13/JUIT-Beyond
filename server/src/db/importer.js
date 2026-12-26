@@ -19,7 +19,7 @@ async function readRows(buffer) {
 }
 // Columns are found by their heading, so their order does not matter.
 export const headings = { name: /^(name of (the )?student|student name|full name|name)$/, father: /^father/, reg: /^reg/, roll: /^roll/, admitted: /^academic year/, course: /^course/, branch: /^(branch|department)/,
-  completed: /^(date of completion|pass ?out)/, scroll: /^scroll/, email: /^(?!.*(father|mother|parent|guardian)).*e[- ]?mail/, phone: /^(?!.*(father|mother|parent|guardian))(.*(mob|phone|whats ?app|contact ?(no|num))|contact$)/, city: /^city/, country: /^country/, role: /^designation/, company: /^company/, industry: /^industry/, linkedin: /^linked ?in/, study: /^higher/, source: /^source/ };
+  completed: /^(date of completion|pass ?out)/, scroll: /^scroll/, email: /^(?!.*(father|mother|parent|guardian)).*e[- ]?mail/, phone: /^(?!.*(father|mother|parent|guardian))(.*(mob|phone|whats ?app|contact ?(no|num))|contact$)/, city: /^city/, country: /^country/, role: /^designation/, company: /^company/, industry: /^industry/, linkedin: /^linked ?in/, study: /^higher/, degree: /^juit degree/, source: /^source/ };
 const bad = (message) => Object.assign(new Error(message), { userError: true });
 const find = (row, re) => row.findIndex((h) => re.test(String(h).trim().toLowerCase().replace(/\s+/g, ' ')));
 export async function readSheet(buffer, map = {}) {
@@ -45,10 +45,10 @@ const pairs = (r) => (Array.isArray(r) ? r : Object.entries(r ?? {}));
 
 // One query for the whole file, so 2,000 rows do not mean 2,000 searches.
 async function loadExisting(db) {
-  const { rows } = await db.query(`SELECT a.id,a.full_name,a.graduation_year,a.status,a.city,a.country,a.designation,a.company,a.higher_education,a.linkedin_url,a.industry,d.name AS department,c.email_ciphertext,c.phone_ciphertext,c.student_record
+  const { rows } = await db.query(`SELECT a.id,a.full_name,a.graduation_year,a.status,a.city,a.country,a.designation,a.company,a.higher_education,a.juit_degree_level,a.linkedin_url,a.industry,d.name AS department,c.email_ciphertext,c.phone_ciphertext,c.student_record
     FROM alumni a LEFT JOIN departments d ON d.id=a.department_id LEFT JOIN alumni_contacts c ON c.alumni_id=a.id`);
   return rows.map((r) => {
-    const out = { id: r.id, name: r.full_name, year: r.graduation_year, status: r.status, department: r.department, city: r.city, country: r.country, role: r.designation, company: r.company, study: r.higher_education, linkedin: r.linkedin_url, industry: r.industry };
+    const out = { id: r.id, name: r.full_name, year: r.graduation_year, status: r.status, department: r.department, city: r.city, country: r.country, role: r.designation, company: r.company, study: r.higher_education, degree: r.juit_degree_level, linkedin: r.linkedin_url, industry: r.industry };
     try {
       if (r.email_ciphertext) out.email = decrypt(r.email_ciphertext);
       if (r.phone_ciphertext) out.phone = decrypt(r.phone_ciphertext);
@@ -65,7 +65,7 @@ async function departmentId(db, name) {
 }
 async function insertRow(db, a) {
   const { v } = a;
-  const made = await db.query('INSERT INTO alumni(slug,full_name,graduation_year,city,country,designation,company,linkedin_url,higher_education,source_reference,department_id,industry) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id', [slugify(v.name), v.name, a.y, v.city, v.country, v.role, v.company, a.linkedin || null, v.study, `Row ${a.n}; ${v.source ?? ''}`, await departmentId(db, v.branch), v.industry]);
+  const made = await db.query('INSERT INTO alumni(slug,full_name,graduation_year,city,country,designation,company,linkedin_url,higher_education,source_reference,department_id,industry,juit_degree_level) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id', [slugify(v.name), v.name, a.y, v.city, v.country, v.role, v.company, a.linkedin || null, v.study, `Row ${a.n}; ${v.source ?? ''}`, await departmentId(db, v.branch), v.industry, v.degree || 'Needs Review']);
   const record = Object.entries(LABELS).map(([field, label]) => [label, field === 'reg' ? v.reg : v[field]]).filter(([, x]) => x);
   // Private details are stored encrypted, away from the public record.
   await db.query('INSERT INTO alumni_contacts(alumni_id,email_ciphertext,email_lookup_hash,phone_ciphertext,phone_lookup_hash,student_record,reg_hash) VALUES($1,$2,$3,$4,$5,$6,$7)', [made.rows[0].id, a.email ? encrypt(a.email) : null, a.email ? lookup(a.email) : null, a.phone ? encrypt(a.phone) : null, a.phone ? lookup(a.phone) : null, record.length ? encrypt(JSON.stringify(Object.fromEntries(record))) : null, a.reg ? lookup(a.reg) : null]);
@@ -77,7 +77,7 @@ async function updateRow(db, a, jobId) {
     FROM alumni a LEFT JOIN alumni_contacts c ON c.alumni_id=a.id WHERE a.id=$1 FOR UPDATE OF a`, [a.target])).rows[0];
   if (!before) throw Object.assign(new Error('Record no longer exists'), { code: 'GONE' });
   if (jobId) await db.query('INSERT INTO import_changes(job_id,alumni_id,before) VALUES($1,$2,$3)', [jobId, a.target, encrypt(JSON.stringify(before))]);
-  const columns = { city: 'city', country: 'country', role: 'designation', company: 'company', study: 'higher_education', linkedin: 'linkedin_url', industry: 'industry' };
+  const columns = { city: 'city', country: 'country', role: 'designation', company: 'company', study: 'higher_education', degree: 'juit_degree_level', linkedin: 'linkedin_url', industry: 'industry' };
   const set = Object.entries(columns).filter(([f]) => to[f]).map(([f, column]) => [column, to[f]]);
   if (to.department) set.push(['department_id', await departmentId(db, to.department)]);
   // Column names come from the fixed list above, never from the file.

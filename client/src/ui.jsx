@@ -65,3 +65,12 @@ export function Button({ primary, className = '', ...props }) {
 export function Field({ label, as: Tag = 'input', ...props }) {
   return <label>{label}<Tag {...props} /></label>;
 }
+
+export const degrees = ['BTech', 'MTech', 'PhD', 'Not Applicable', 'Needs Review'];
+// Only a confirmed JUIT degree gets a badge.
+export function DegreeBadge({ value }) {
+  return degrees.slice(0, 3).includes(value) ? <span className="degree">{value} | JUIT</span> : null;
+}
+export function DegreeSelect({ value }) {
+  return <label>JUIT Degree Level<select name="juit_degree_level" defaultValue={value || 'Needs Review'}>{degrees.map((d) => <option key={d}>{d}</option>)}</select></label>;
+}

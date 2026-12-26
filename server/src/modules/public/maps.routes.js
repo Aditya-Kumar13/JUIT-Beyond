@@ -51,7 +51,7 @@ mapsRouter.get('/map-alumni', async (req, res, next) => {
     if (!labels.length) return res.json({ data: [], total: 0 });
     const f = where(req.query), page = Math.max(1, parseInt(req.query.page, 10) || 1);
     f.v.push(labels);
-    const { rows } = await pool.query(`SELECT slug,full_name,graduation_year,(SELECT name FROM departments d WHERE d.id=alumni.department_id) AS department,designation,company,city,country,linkedin_url,count(*) OVER()::int AS total FROM alumni WHERE ${f.sql} AND lower(trim(coalesce(city,'')))||'|'||lower(trim(coalesce(country,''))) = ANY($${f.v.length}) ORDER BY full_name LIMIT 30 OFFSET ${30 * (page - 1)}`, f.v);
+    const { rows } = await pool.query(`SELECT slug,full_name,graduation_year,(SELECT name FROM departments d WHERE d.id=alumni.department_id) AS department,designation,company,city,country,linkedin_url,juit_degree_level,count(*) OVER()::int AS total FROM alumni WHERE ${f.sql} AND lower(trim(coalesce(city,'')))||'|'||lower(trim(coalesce(country,''))) = ANY($${f.v.length}) ORDER BY full_name LIMIT 30 OFFSET ${30 * (page - 1)}`, f.v);
     res.json({ data: rows.map(({ total, ...r }) => r), total: rows[0]?.total ?? 0 });
   } catch (e) { next(e); }
 });

@@ -103,8 +103,8 @@ transferRouter.get('/export', need('alumni.export'), async (req, res, next) => {
   try {
     const withEmail = req.can('contacts.email.export'), withPhone = req.can('contacts.phone.export');
     const { rows } = await pool.query(`SELECT a.*,c.email_ciphertext,c.phone_ciphertext,d.name AS branch FROM alumni a LEFT JOIN departments d ON d.id=a.department_id LEFT JOIN alumni_contacts c ON c.alumni_id=a.id WHERE ($1='' OR a.graduation_year::text=$1) AND ($2='' OR d.name ILIKE $2) AND ($3='' OR a.country ILIKE $3) AND ($4='' OR a.company ILIKE $4) ORDER BY a.full_name`, ['batch', 'department', 'country', 'company'].map((k) => String(req.query[k] || '').trim()));
-    const lines = [['Name of Student', 'Pass Out Year', 'Email', 'City', 'Country', 'Designation', 'Company', 'LinkedIn', 'Higher Education', 'Source', 'Status', 'Branch', 'MOB'],
-      ...rows.map((a) => [a.full_name, a.graduation_year, withEmail && a.email_ciphertext ? decrypt(a.email_ciphertext) : '', a.city, a.country, a.designation, a.company, a.linkedin_url, a.higher_education, a.source_reference, a.status, a.branch, withPhone && a.phone_ciphertext ? decrypt(a.phone_ciphertext) : ''])];
+    const lines = [['Name of Student', 'Pass Out Year', 'Email', 'City', 'Country', 'Designation', 'Company', 'LinkedIn', 'Higher Education', 'Source', 'Status', 'Branch', 'MOB', 'Juit degree level'],
+      ...rows.map((a) => [a.full_name, a.graduation_year, withEmail && a.email_ciphertext ? decrypt(a.email_ciphertext) : '', a.city, a.country, a.designation, a.company, a.linkedin_url, a.higher_education, a.source_reference, a.status, a.branch, withPhone && a.phone_ciphertext ? decrypt(a.phone_ciphertext) : '', a.juit_degree_level])];
     await pool.query(`INSERT INTO audit_logs(actor_admin_id,action,entity_type,metadata,ip_address) VALUES($1,'export','alumni',$2,$3)`, [req.adminId, { rows: rows.length, withEmail, withPhone }, req.ip]);
     res.attachment('juit-alumni.csv').type('text/csv').send('\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\r\n'));
   } catch (e) { next(e); }

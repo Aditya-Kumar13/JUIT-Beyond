@@ -1,3 +1,4 @@
+import { DegreeBadge } from './ui.jsx';
 // State-by-state directory. Counts and names come from the public map API, which returns published, consented profiles only.
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -47,7 +48,7 @@ export default function States() {
           <ul className="people">{people?.rows.map((a) => <li key={a.slug}><Link to={`/alumni/${a.slug}`}>
             <span className="monogram" aria-hidden="true">{initials(a.full_name)}</span>
             <span className="who"><strong>{a.full_name}</strong>
-              <span>{[a.department, `Batch ${a.graduation_year}`].filter(Boolean).join(' · ')}</span>
+              <span>{[a.department, `Batch ${a.graduation_year}`].filter(Boolean).join(' · ')}</span><DegreeBadge value={a.juit_degree_level} />
               {(a.designation || a.company || a.city) && <small>{[a.designation, a.company, a.city].filter(Boolean).join(' · ')}</small>}</span></Link></li>)}</ul>
           {people?.loading && <p role="status">Loading alumni…</p>}
           {people?.error && <div role="alert"><p>Could not load the alumni list.</p><button type="button" className="small" onClick={() => load(state, people.page)}>Try again</button></div>}

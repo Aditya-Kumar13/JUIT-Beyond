@@ -3,9 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import { ContactValue } from './ContactField.jsx';
 import { linkParts } from './lib/links.js';
 import { Skeleton, StatusBadge } from './ui.jsx';
-const groups = { Overview: ['graduation_year', 'department', 'status', 'complete', 'consent', 'id'], Education: ['higher_education'], Professional: ['company', 'designation', 'industry', 'linkedin_url'], Location: ['city', 'country'] };
+const groups = { Overview: ['graduation_year', 'department', 'status', 'complete', 'consent', 'id'], Education: ['juit_degree_level', 'higher_education'], Professional: ['company', 'designation', 'industry', 'linkedin_url'], Location: ['city', 'country'] };
 const hidden = ['full_name', 'details', 'record', 'email', 'phone', 'department_id', 'public_profile_consent', 'privacy', 'profile_image_url'];
-const name = (k) => ({ id: 'Record ID', complete: 'Completeness (%)', linkedin_url: 'LinkedIn', higher_education: 'Higher studies', graduation_year: 'Passing-out year' }[k] || k[0].toUpperCase() + k.slice(1).replaceAll('_', ' '));
+const name = (k) => ({ id: 'Record ID', complete: 'Completeness (%)', linkedin_url: 'LinkedIn', higher_education: 'Higher studies', juit_degree_level: 'JUIT Degree Level', graduation_year: 'Passing-out year' }[k] || k[0].toUpperCase() + k.slice(1).replaceAll('_', ' '));
 const show = (v) => v === null || v === undefined || v === '' ? <span className="muted">Not provided</span> : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v).startsWith('https://') ? <a href={v} target="_blank" rel="noreferrer">{v}</a> : String(v);
 const Fields = ({ title, items }) => <section className="panel"><h3>{title}</h3><dl className="fieldlist">{items.map(([k, v]) => <div key={k}><dt>{name(k)}</dt><dd>{show(v)}</dd></div>)}</dl></section>;
 export function AlumniDetail() {

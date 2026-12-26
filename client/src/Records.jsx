@@ -1,3 +1,4 @@
+import { DegreeBadge, DegreeSelect } from './ui.jsx';
 import { Link } from 'react-router-dom';
 import { Pager } from './More.jsx';
 import React, { useEffect, useState } from 'react';
@@ -58,11 +59,11 @@ function Duplicates({ done }) {
 function Tools({ done, canCreate }) {
   const [message, setMessage] = useState('');
   return canCreate ? <><form className="fields" onSubmit={(e) => { e.preventDefault(); const form = e.currentTarget; call('/records', Object.fromEntries(new FormData(form))).then(() => { form.reset(); setMessage('Draft created. Search for it below to complete it.'); done(); }).catch((x) => setMessage(x.message)); }}>
-    <input name="full_name" aria-label="New person's name" placeholder="New person's name" required /><input name="graduation_year" type="number" aria-label="Graduation year" placeholder="Graduation year" required /><button className="button">Add record</button></form><p role="status">{message}</p></> : null;
+    <input name="full_name" aria-label="New person's name" placeholder="New person's name" required /><input name="graduation_year" type="number" aria-label="Graduation year" placeholder="Graduation year" required /><DegreeSelect /><button className="button">Add record</button></form><p role="status">{message}</p></> : null;
 }
 // Everything an admin needs about one person, before the edit form. Contact fields appear only if the server sent them.
 function Summary({ a }) {
-  return <dl className="summary">{[['Full name', a.full_name], ['Graduation year', a.graduation_year], ['Department', a.department], ['Location', [a.city, a.country].filter(Boolean).join(', ')]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || <span className="muted">Not set</span>}</dd></div>)}
+  return <dl className="summary">{[['Full name', a.full_name], ['Graduation year', a.graduation_year], ['JUIT Degree Level', a.juit_degree_level], ['Department', a.department], ['Location', [a.city, a.country].filter(Boolean).join(', ')]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || <span className="muted">Not set</span>}</dd></div>)}
     {[['email', 'Email address'], ['phone', 'Phone number']].map(([k, label]) => a[k] !== undefined && <div key={k}><dt>{label}</dt><dd><ContactValue kind={k} value={a[k]} name={a.full_name} /></dd></div>)}</dl>;
 }
 export function Records() {
@@ -82,7 +83,7 @@ export function Records() {
   return <><p role="status">{message}</p>{editing ? <><h2>{editing.full_name} <StatusBadge status={editing.status} /></h2><Completeness a={editing} /><Summary a={editing} /><form className="fields" key={editing.id} onSubmit={submit}>
     {Object.entries(fields).map(([n, label]) => <label key={n}>{label}{n === 'biography' ? <textarea name={n} rows={4} maxLength={3000} defaultValue={editing[n] ?? ''} /> : <input name={n} defaultValue={editing[n] ?? ''} maxLength={200} required={n === 'full_name' || n === 'graduation_year'} />}</label>)}
     <DeptSelect name="department_id" defaultValue={editing.department_id || ''} />
-    <label>Status<select name="status" defaultValue={editing.status === 'archived' ? 'draft' : editing.status} disabled={editing.status === 'archived'}><option>draft</option><option>published</option></select></label>
+    <DegreeSelect value={editing.juit_degree_level} /><label>Status<select name="status" defaultValue={editing.status === 'archived' ? 'draft' : editing.status} disabled={editing.status === 'archived'}><option>draft</option><option>published</option></select></label>
     <label><span><input type="checkbox" name="consent" defaultChecked={editing.consent} /> This person consented to a public profile</span></label>
     <button className="button primary" disabled={editing.status === 'archived'}>Save changes</button><button type="button" className="ghost" onClick={back}>Back to list</button></form>
     {editing.status === 'archived' && <p>This record is archived. Restore it to edit.</p>}
@@ -95,7 +96,7 @@ export function Records() {
       {dups && <Duplicates done={() => setVersion((v) => v + 1)} />}
       <p role="status">{data.total} {data.total === 1 ? 'record' : 'records'}{data.total > 0 && ` · page ${data.page} of ${data.pages}`}</p>{!data.data.length && <Empty title="No records found." text="Try different search words or filters."><button type="button" className="button" onClick={() => { setFilter(empty); setPage(1); }}>Clear filters</button></Empty>}
       <ul className="records">{data.data.map((a) => <li className="record" key={a.id}>
-        <div><strong><Link to={`/admin/alumni/${a.id}`}>{a.full_name}</Link></strong><br /><small>{[`Batch ${a.graduation_year}`, a.department, [a.city, a.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</small><br /><small><StatusBadge status={a.status} /> {a.complete}% complete</small></div>
+        <div><strong><Link to={`/admin/alumni/${a.id}`}>{a.full_name}</Link></strong> <DegreeBadge value={a.juit_degree_level} /><br /><small>{[`Batch ${a.graduation_year}`, a.department, [a.city, a.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</small><br /><small><StatusBadge status={a.status} /> {a.complete}% complete</small></div>
         <div className="contacts">{a.email !== undefined && <ContactValue kind="email" value={a.email} name={a.full_name} />}{a.phone !== undefined && <ContactValue kind="phone" value={a.phone} name={a.full_name} />}</div>
         <div className="actions"><Link className="button" to={`/admin/alumni/${a.id}`}>View profile</Link>{data.canEdit && <button type="button" className="small" aria-label={`${a.status === 'archived' ? 'Open' : 'Edit'} ${a.full_name}`} onClick={() => { setMessage(''); setEditing(a); }}>{a.status === 'archived' ? 'Open' : 'Edit'}</button>}</div></li>)}</ul>
       <Pager page={page} setPage={setPage} full={page < data.pages} /></>}</>;
